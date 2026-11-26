@@ -138,30 +138,28 @@ def test_format_datetime_timezone_formats_kolkata(timezone_getter):
 
 
 def test_format_datetime_timezone_short_gmt_localized(timezone_getter):
-    # The short localized GMT format (O) wraps the offset in the locale's
-    # own GMT format, e.g. UTC−8 in French.
     tz = timezone_getter('America/Los_Angeles')
     dt = _localize(tz, datetime(2016, 1, 13, 7, 8, 35))
     assert dates.format_datetime(dt, 'h:mm a O', locale='en') == '7:08 AM GMT-8'
     assert dates.format_time(dt, 'HH:mm O', locale='en') == '07:08 GMT-8'
     assert dates.format_datetime(dt, 'O', locale='fr_FR') == 'UTC-8'
+    with pytest.raises(ValueError):
+        dates.format_datetime(dt, 'OO', locale='en')
+    with pytest.raises(ValueError):
+        dates.format_datetime(dt, 'OOO', locale='en')
 
-
-def test_format_datetime_timezone_short_gmt_localized_with_seconds():
-    # Historical timezones can have a UTC offset with a seconds part, e.g.
-    # Europe/Paris in 1890 was UTC+00:09:21 (the "Paris mean time" offset).
-    # The short localized GMT format keeps the seconds, like ICU's
-    # `shortOffset` does (UTS #35, localized GMT format).
+    # Historical offsets keep their seconds in both localized GMT widths,
+    # matching CLDR/ICU; RFC 822 and ISO 8601 formats are unaffected.
     tz = timezone(timedelta(minutes=9, seconds=21))
     dt = datetime(1890, 6, 1, 12, 0, tzinfo=tz)
     assert dates.format_datetime(dt, 'O', locale='en_US') == 'GMT+0:09:21'
     assert dates.format_datetime(dt, 'h:mm a O', locale='en_US') == '12:00 PM GMT+0:09:21'
-    # The locale's own GMT format is still applied.
     assert dates.format_datetime(dt, 'O', locale='fr_FR') == 'UTC+0:09:21'
-    # The long localized GMT format (OOOO) is unaffected and keeps its
-    # existing hours:minutes output.
-    assert dates.format_datetime(dt, 'OOOO', locale='en_US') == 'GMT+00:09'
-    # Negative offsets with seconds keep the sign and both parts.
+    assert dates.format_datetime(dt, 'OOOO', locale='en_US') == 'GMT+00:09:21'
+    assert dates.format_datetime(dt, 'ZZZZ', locale='en_US') == 'GMT+00:09:21'
+    assert dates.format_datetime(dt, 'Z', locale='en_US') == '+0009'
+    assert dates.format_datetime(dt, 'XXX', locale='en_US') == '+00:09'
+
     dt = datetime(1890, 6, 1, 12, 0, tzinfo=timezone(-timedelta(minutes=9, seconds=21)))
     assert dates.format_datetime(dt, 'O', locale='en_US') == 'GMT-0:09:21'
 
