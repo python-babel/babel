@@ -351,9 +351,8 @@ display a list of time-zones to the user.
 .. code-block:: pycon
 
     >>> from datetime import datetime
-    >>> from babel.dates import _localize
 
-    >>> dt = _localize(tz, datetime(2007, 8, 15))
+    >>> dt = datetime(2007, 8, 15, tzinfo=tz)
     >>> get_timezone_name(dt, locale=Locale.parse('de_DE'))
     'Mitteleuropäische Sommerzeit'
     >>> get_timezone_name(tz, locale=Locale.parse('de_DE'))

@@ -234,7 +234,8 @@ def get_timezone(zone: str | datetime.tzinfo | None = None) -> datetime.tzinfo:
 
     try:
         return zoneinfo.ZoneInfo(zone)
-    except zoneinfo.ZoneInfoNotFoundError as e:
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError) as e:
+        # ValueError is raised for invalid zone names (e.g. absolute paths)
         raise LookupError(f"Unknown timezone {zone}") from e
 
 
@@ -467,7 +468,7 @@ def get_timezone_gmt(
     >>> get_timezone_gmt(dt, locale='en', width='iso8601_short')
     '+00'
     >>> tz = get_timezone('America/Los_Angeles')
-    >>> dt = _localize(tz, datetime(2007, 4, 1, 15, 30))
+    >>> dt = datetime(2007, 4, 1, 15, 30, tzinfo=tz)
     >>> get_timezone_gmt(dt, locale='en')
     'GMT-07:00'
     >>> get_timezone_gmt(dt, 'short', locale='en')
@@ -893,9 +894,8 @@ def format_time(
     For any pattern requiring the display of the time-zone a
     timezone has to be specified explicitly:
 
-    >>> t = datetime(2007, 4, 1, 15, 30)
     >>> tzinfo = get_timezone('Europe/Paris')
-    >>> t = _localize(tzinfo, t)
+    >>> t = datetime(2007, 4, 1, 15, 30, tzinfo=tzinfo)
     >>> format_time(t, format='full', tzinfo=tzinfo, locale='fr_FR')
     '15:30:00 heure d’été d’Europe centrale'
     >>> format_time(t, "hh 'o''clock' a, zzzz", tzinfo=get_timezone('US/Eastern'),

@@ -290,6 +290,12 @@ def test_get_timezone_unknown():
         dates.get_timezone("DoesNot/Exist")
 
 
+@pytest.mark.parametrize('zone', ['/UTC', 'Europe/Berlin/', ''])
+def test_get_timezone_invalid(zone):
+    with pytest.raises(LookupError):
+        dates.get_timezone(zone)
+
+
 def test_get_timezone_gmt(timezone_getter):
     dt = datetime(2007, 4, 1, 15, 30)
     assert dates.get_timezone_gmt(dt, locale='en') == 'GMT+00:00'
