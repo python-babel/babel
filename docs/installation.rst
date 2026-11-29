@@ -7,6 +7,11 @@ Babel is distributed as a standard Python package fully set up with all the
 dependencies it needs.  Timezone support uses the standard library `zoneinfo`_
 module which reads the system's timezone database.
 
+On Windows, which has no system timezone database available, the `tzdata`_
+package is installed as a dependency to provide the data for `zoneinfo`_.
+
+.. _tzdata: https://pypi.org/project/tzdata/
+
 .. _zoneinfo: https://docs.python.org/3/library/zoneinfo.html
 
 .. _virtualenv:
