@@ -40,7 +40,6 @@ classifiers = [
 [project.optional-dependencies]
 # TODO: use a `dev` dependency group instead
 dev = [
-    "freezegun~=1.0",
     "jinja2>=3.0",
     "pytest-cov",
     "pytest>=6.0",
