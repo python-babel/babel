@@ -15,7 +15,6 @@ from babel.localtime._helpers import _get_tzinfo_from_file
     reason="Issue 1092 is not applicable on Windows",
 )
 def test_issue_1092(monkeypatch):
-    pytest.importorskip("pytz", reason="pytz is not installed")
     monkeypatch.setenv("TZ", "/UTC")  # Malformed timezone name.
     with pytest.raises(LookupError):
         get_localzone()
