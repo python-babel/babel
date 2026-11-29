@@ -17,7 +17,6 @@ import os
 import pathlib
 import shutil
 import sys
-import time
 from datetime import datetime, timedelta
 from io import StringIO
 
@@ -122,7 +121,7 @@ def test_help(cli):
     assert all(command in content for command in ('init', 'update', 'compile', 'extract'))
 
 
-def test_extract_with_default_mapping(formatted_frozen_time, cli, pot_file):
+def test_extract_with_default_mapping(frozen_time, formatted_frozen_time, cli, pot_file):
     cli.run([
         'pybabel',
         'extract',
@@ -135,10 +134,10 @@ def test_extract_with_default_mapping(formatted_frozen_time, cli, pot_file):
         '-o', pot_file, 'project',
     ])  # fmt: skip
     expected_content = rf"""# Translations template for TestProject.
-# Copyright (C) {time.strftime('%Y')} FooBar, Inc.
+# Copyright (C) {frozen_time.year} FooBar, Inc.
 # This file is distributed under the same license as the TestProject
 # project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, {time.strftime('%Y')}.
+# FIRST AUTHOR <EMAIL@ADDRESS>, {frozen_time.year}.
 #
 #, fuzzy
 msgid ""
@@ -182,7 +181,7 @@ def formatted_frozen_time(frozen_time) -> str:
     return format_datetime(frozen_time, 'yyyy-MM-dd HH:mmZ', tzinfo=LOCALTZ, locale='en')
 
 
-def test_extract_with_mapping_file(formatted_frozen_time, cli, pot_file):
+def test_extract_with_mapping_file(frozen_time, formatted_frozen_time, cli, pot_file):
     cli.run([
         'pybabel',
         'extract',
@@ -196,10 +195,10 @@ def test_extract_with_mapping_file(formatted_frozen_time, cli, pot_file):
         '-o', pot_file, 'project',
     ])  # fmt: skip
     expected_content = rf"""# Translations template for TestProject.
-# Copyright (C) {time.strftime('%Y')} FooBar, Inc.
+# Copyright (C) {frozen_time.year} FooBar, Inc.
 # This file is distributed under the same license as the TestProject
 # project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, {time.strftime('%Y')}.
+# FIRST AUTHOR <EMAIL@ADDRESS>, {frozen_time.year}.
 #
 #, fuzzy
 msgid ""
@@ -232,7 +231,7 @@ msgstr[1] ""
 
 
 def test_extract_with_mapping_file_from_pyproject_toml_config(
-    formatted_frozen_time, cli, pot_file, pyproject_toml_file,
+    frozen_time, formatted_frozen_time, cli, pot_file, pyproject_toml_file,
 ):
     """
     Test the same as ``test_extract_with_mapping_file()`` but with ``pyproject.toml``
@@ -251,10 +250,10 @@ def test_extract_with_mapping_file_from_pyproject_toml_config(
     cli.run(['pybabel', 'extract', 'project'])
 
     expected_content = rf"""# Translations template for TestProject.
-# Copyright (C) {time.strftime('%Y')} FooBar, Inc.
+# Copyright (C) {frozen_time.year} FooBar, Inc.
 # This file is distributed under the same license as the TestProject
 # project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, {time.strftime('%Y')}.
+# FIRST AUTHOR <EMAIL@ADDRESS>, {frozen_time.year}.
 #
 #, fuzzy
 msgid ""
@@ -303,7 +302,7 @@ msgstr[1] ""
     assert expected_content == pot_file.read_text()
 
 
-def test_extract_with_exact_file(formatted_frozen_time, cli, pot_file):
+def test_extract_with_exact_file(frozen_time, formatted_frozen_time, cli, pot_file):
     """Tests that we can call extract with a particular file and only
     strings from that file get extracted. (Note the absence of strings from file1.py)
     """
@@ -321,10 +320,10 @@ def test_extract_with_exact_file(formatted_frozen_time, cli, pot_file):
         '-o', pot_file, file_to_extract,
     ])  # fmt: skip
     expected_content = rf"""# Translations template for TestProject.
-# Copyright (C) {time.strftime('%Y')} FooBar, Inc.
+# Copyright (C) {frozen_time.year} FooBar, Inc.
 # This file is distributed under the same license as the TestProject
 # project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, {time.strftime('%Y')}.
+# FIRST AUTHOR <EMAIL@ADDRESS>, {frozen_time.year}.
 #
 #, fuzzy
 msgid ""

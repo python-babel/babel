@@ -13,12 +13,12 @@
 import calendar
 from datetime import date, datetime, time, timedelta
 
-import freezegun
 import pytest
 
 from babel import Locale, dates
 from babel.dates import NO_INHERITANCE_MARKER, UTC, _localize, parse_pattern
 from babel.util import FixedOffsetTimezone
+from tests.freeze_time import freeze_time
 
 
 def test_format_date_with_time_fields_in_pattern():
@@ -669,7 +669,7 @@ def test_format_time(timezone_getter):
     custom = dates.format_time(t, "hh 'o''clock' a, zzzz", tzinfo=eastern, locale='en')
     assert custom == "09 o'clock AM, Eastern Daylight Time"
 
-    with freezegun.freeze_time("2023-01-01"):
+    with freeze_time("2023-01-01"):
         t = time(15, 30)
         paris = dates.format_time(t, format='full', tzinfo=paris, locale='fr_FR')
         assert paris == '15:30:00 heure normale d’Europe centrale'
@@ -737,7 +737,7 @@ def test_parse_date():
     ('2090-06-01', '11', 2011),
 ])
 def test_parse_date_two_digit_year(today, yy, expected):
-    with freezegun.freeze_time(today):
+    with freeze_time(today):
         assert dates.parse_date(f'1/1/{yy}', locale='en_US').year == expected
 
 

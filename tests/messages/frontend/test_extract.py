@@ -12,8 +12,6 @@
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
 from babel import __version__ as VERSION
@@ -109,10 +107,10 @@ def test_extraction_with_default_mapping(frozen_time, extract_cmd, pot_file):
 
     date = format_datetime(frozen_time, 'yyyy-MM-dd HH:mmZ', tzinfo=LOCALTZ, locale='en')
     expected_content = rf"""# Translations template for TestProject.
-# Copyright (C) {time.strftime('%Y')} FooBar, Inc.
+# Copyright (C) {frozen_time.year} FooBar, Inc.
 # This file is distributed under the same license as the TestProject
 # project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, {time.strftime('%Y')}.
+# FIRST AUTHOR <EMAIL@ADDRESS>, {frozen_time.year}.
 #
 #, fuzzy
 msgid ""
@@ -162,10 +160,10 @@ def test_extraction_with_mapping_file(frozen_time, extract_cmd, pot_file):
 
     date = format_datetime(frozen_time, 'yyyy-MM-dd HH:mmZ', tzinfo=LOCALTZ, locale='en')
     expected_content = rf"""# Translations template for TestProject.
-# Copyright (C) {time.strftime('%Y')} FooBar, Inc.
+# Copyright (C) {frozen_time.year} FooBar, Inc.
 # This file is distributed under the same license as the TestProject
 # project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, {time.strftime('%Y')}.
+# FIRST AUTHOR <EMAIL@ADDRESS>, {frozen_time.year}.
 #
 #, fuzzy
 msgid ""
@@ -215,10 +213,10 @@ def test_extraction_with_mapping_dict(frozen_time, extract_cmd, pot_file, ignore
 
     date = format_datetime(frozen_time, 'yyyy-MM-dd HH:mmZ', tzinfo=LOCALTZ, locale='en')
     expected_content = rf"""# Translations template for TestProject.
-# Copyright (C) {time.strftime('%Y')} FooBar, Inc.
+# Copyright (C) {frozen_time.year} FooBar, Inc.
 # This file is distributed under the same license as the TestProject
 # project.
-# FIRST AUTHOR <EMAIL@ADDRESS>, {time.strftime('%Y')}.
+# FIRST AUTHOR <EMAIL@ADDRESS>, {frozen_time.year}.
 #
 #, fuzzy
 msgid ""

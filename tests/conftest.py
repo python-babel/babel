@@ -2,7 +2,8 @@ import datetime
 import zoneinfo
 
 import pytest
-from freezegun import freeze_time
+
+from tests.freeze_time import freeze_time
 
 try:
     import pytz
@@ -40,4 +41,4 @@ FROZEN_DATETIME = datetime.datetime(1994, 11, 11, 00, 00)
 @pytest.fixture
 def frozen_time() -> datetime.datetime:
     with freeze_time(FROZEN_DATETIME) as frozen:
-        yield frozen.time_to_freeze
+        yield frozen
