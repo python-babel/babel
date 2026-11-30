@@ -146,7 +146,7 @@ language:
     >>> locale = Locale('es')
     >>> month_names = locale.months['format']['wide'].items()
     >>> for idx, name in sorted(month_names):
-    ...     print name
+    ...     print(name)
     enero
     febrero
     marzo
