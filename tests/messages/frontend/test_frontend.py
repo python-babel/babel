@@ -239,6 +239,11 @@ def test_update_catalog_boolean_args():
     assert cmdinst.previous is False  # Mutually exclusive with no_fuzzy_matching
 
 
+def test_update_catalog_omit_header_help():
+    options = {name: help for name, _short, help in UpdateCatalog.user_options}
+    assert options['omit-header'] == 'do not include msgid "" entry in header'
+
+
 def test_compile_catalog_dir(tmp_path):
     """
     Test that `compile` can compile all locales in a directory.
