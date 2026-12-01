@@ -1228,13 +1228,14 @@ def format_interval(
         # > is, this allows for adjusting the string value field's width,
         # > including adjusting between "MMM" and "MMMM", and using different
         # > variants of the same field, such as 'v' and 'z'.
+        requested_skeleton = skeleton
         if skeleton and fuzzy:
             skeleton = match_skeleton(skeleton, interval_formats)
         else:
             skeleton = None
         if not skeleton:  # Still no match whatsoever?
             # > Otherwise, format the start and end datetime using the fallback pattern.
-            return _format_fallback_interval(start, end, skeleton, tzinfo, locale)
+            return _format_fallback_interval(start, end, requested_skeleton, tzinfo, locale)
 
     skel_formats = interval_formats[skeleton]
 
