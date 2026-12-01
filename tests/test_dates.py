@@ -848,6 +848,14 @@ def test_parse_date_round_trip(locale, format):
         assert dates.parse_date(formatted, locale=locale, format=format) == day
 
 
+@pytest.mark.parametrize('literal', ['MMM November', 'MMMM November', 'LLL November', 'LLLL November', "o''clock MMM November"])
+def test_parse_date_quoted_month_token(literal):
+    # A month token inside a quoted literal does not spell the month out.
+    pattern = f"yyyy-MM-dd '{literal}'"
+    formatted = dates.format_date(date(2026, 11, 24), format=pattern, locale='en_US')
+    assert dates.parse_date(formatted, locale='en_US', format=pattern) == date(2026, 11, 24)
+
+
 @pytest.mark.parametrize('string', ['Nov 2026', '2026', 'Summary 3 2026'])
 def test_parse_date_missing_fields(string):
     # Used to leak an IndexError, or to read "Mar" out of "Summary".

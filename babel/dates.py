@@ -1538,7 +1538,11 @@ def parse_date(
     # Patterns like "MMM d, y" spell the month out, so look for a month name
     # (in the locale or in English) instead of a number.
     month = None
-    if 'MMM' in fmt.pattern or 'LLL' in fmt.pattern:
+    spells_out_month = any(
+        kind == 'field' and value[0] in 'ML' and value[1] >= 3
+        for kind, value in tokenize_pattern(fmt.pattern)
+    )
+    if spells_out_month:
         month_match = _find_month_name(string, locale, fmt.pattern)
         if month_match:
             month, start, end = month_match
