@@ -741,6 +741,8 @@ def format_date(
     date: datetime.date | None = None,
     format: _PredefinedTimeFormat | str = 'medium',
     locale: Locale | str | None = None,
+    *,
+    tzinfo: datetime.tzinfo | None = None,
 ) -> str:
     """Return a date formatted according to the given pattern.
 
@@ -757,16 +759,26 @@ def format_date(
     >>> format_date(d, "EEE, MMM d, ''yy", locale='en')
     "Sun, Apr 1, '07"
 
+    A datetime can be converted to a different timezone before formatting
+    its date. A naive datetime is assumed to be in UTC:
+
+    >>> from datetime import datetime
+    >>> format_date(datetime(2021, 3, 17, 23, 30), 'yyyy-MM-dd', locale='en',
+    ...             tzinfo=get_timezone('Europe/Berlin'))
+    '2021-03-18'
+
     :param date: the ``date`` or ``datetime`` object; if `None`, the current
                  date is used
     :param format: one of "full", "long", "medium", or "short", or a custom
                    date/time pattern
     :param locale: a `Locale` object or a locale identifier. Defaults to the system time locale.
+    :param tzinfo: timezone in which to display a datetime or determine the current
+                   date. Has no effect on a date without a time.
     """
     if date is None:
-        date = datetime.date.today()
+        date = datetime.datetime.now(tzinfo).date()
     elif isinstance(date, datetime.datetime):
-        date = date.date()
+        date = _ensure_datetime_tzinfo(date, tzinfo).date()
 
     locale = Locale.parse(locale or LC_TIME)
     if format in ('full', 'long', 'medium', 'short'):
