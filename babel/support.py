@@ -80,7 +80,7 @@ class Format:
         >>> fmt.date(date(2007, 4, 1))
         'Apr 1, 2007'
         """
-        return format_date(date, format, locale=self.locale)
+        return format_date(date, format, locale=self.locale, tzinfo=self.tzinfo)
 
     def datetime(
         self,
