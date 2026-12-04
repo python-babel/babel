@@ -232,7 +232,7 @@ class Locale:
     def default(
         cls,
         category: str | None = None,
-        aliases: Mapping[str, str] = LOCALE_ALIASES,
+        aliases: Mapping[str, str] | None = LOCALE_ALIASES,
     ) -> Locale:
         """Return the system default locale for the specified category.
 
@@ -250,7 +250,7 @@ class Locale:
         - ``LANG``
 
         :param category: one of the ``LC_XXX`` environment variable names
-        :param aliases: a dictionary of aliases for locale identifiers
+        :param aliases: a dictionary of aliases for locale identifiers, or `None` to disable it
         """
         # XXX: use likely subtag expansion here instead of the
         # aliases dictionary.
@@ -263,7 +263,7 @@ class Locale:
         preferred: Iterable[str],
         available: Iterable[str],
         sep: str = '_',
-        aliases: Mapping[str, str] = LOCALE_ALIASES,
+        aliases: Mapping[str, str] | None = LOCALE_ALIASES,
     ) -> Locale | None:
         """Find the best match between available and requested locale strings.
 
@@ -282,7 +282,7 @@ class Locale:
 
         :param preferred: the list of locale identifiers preferred by the user
         :param available: the list of locale identifiers available
-        :param aliases: a dictionary of aliases for locale identifiers
+        :param aliases: a dictionary of aliases for locale identifiers, or `None` to disable it
         :param sep: separator for parsing; e.g. Windows tends to use '-' instead of '_'.
         """
         identifier = negotiate_locale(preferred, available, sep=sep, aliases=aliases)
@@ -1154,7 +1154,7 @@ class Locale:
 
 def default_locale(
     category: str | tuple[str, ...] | list[str] | None = None,
-    aliases: Mapping[str, str] = LOCALE_ALIASES,
+    aliases: Mapping[str, str] | None = LOCALE_ALIASES,
 ) -> str | None:
     """Returns the system default locale for a given category, based on
     environment variables.
@@ -1180,7 +1180,7 @@ def default_locale(
     - ``LANG``
 
     :param category: one or more of the ``LC_XXX`` environment variable names
-    :param aliases: a dictionary of aliases for locale identifiers
+    :param aliases: a dictionary of aliases for locale identifiers, or `None` to disable it
     """
 
     varnames = ('LANGUAGE', 'LC_ALL', 'LC_CTYPE', 'LANG')
@@ -1216,7 +1216,7 @@ def negotiate_locale(
     preferred: Iterable[str],
     available: Iterable[str],
     sep: str = '_',
-    aliases: Mapping[str, str] = LOCALE_ALIASES,
+    aliases: Mapping[str, str] | None = LOCALE_ALIASES,
 ) -> str | None:
     """Find the best match between available and requested locale strings.
 
@@ -1261,7 +1261,7 @@ def negotiate_locale(
     :param available: the list of locale strings available
     :param sep: character that separates the different parts of the locale
                 strings
-    :param aliases: a dictionary of aliases for locale identifiers
+    :param aliases: a dictionary of aliases for locale identifiers, or `None` to disable it
     """
     available = [a.lower() for a in available if a]
     for locale in preferred:
