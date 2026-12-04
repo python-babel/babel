@@ -195,6 +195,9 @@ class PoFileParser:
             msgid = tuple(m.denormalize() for m in self.messages)
             string = ['' for _ in range(self.catalog.num_plurals)]
             for idx, translation in sorted(self.translations):
+                if idx < 0:
+                    self._invalid_pofile("", self.offset, "negative plural index")
+                    continue
                 if idx >= self.catalog.num_plurals:
                     self._invalid_pofile(
                         "",
