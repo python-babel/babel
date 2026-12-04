@@ -51,6 +51,19 @@ def test_wrapped_comments_roundtrip(attribute):
     assert second.getvalue() == first.getvalue()
 
 
+def test_read_po_extended_header_parameters():
+    po = (
+        b'msgid ""\nmsgstr ""\n'
+        b'"Content-Type: text/plain; charset*=us-ascii\'\'ISO-8859-1\\n"\n'
+        b'"Plural-Forms: nplurals*=3; plural*=\'\'%28n%20%25%203%29;\\n"\n'
+        b'\nmsgid "coffee"\nmsgstr "caf\xe9"\n'
+    )
+    catalog = pofile.read_po(BytesIO(po))
+    assert catalog.charset == 'iso-8859-1'
+    assert catalog['coffee'].string == 'café'
+    assert catalog.plural_forms == 'nplurals=3; plural=(n % 3);'
+
+
 def test_enclosed_filenames_in_location_comment():
     catalog = Catalog()
     catalog.add("foo", lineno=2, locations=[("main 1.py", 1)], string="")

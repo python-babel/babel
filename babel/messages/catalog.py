@@ -354,10 +354,14 @@ DEFAULT_HEADER = """\
 def parse_separated_header(value: str) -> dict[str, str]:
     # Adapted from https://peps.python.org/pep-0594/#cgi
     from email.message import Message
+    from email.utils import collapse_rfc2231_value
 
     m = Message()
     m['content-type'] = value
-    return dict(m.get_params())
+    return {
+        key: collapse_rfc2231_value(param) if isinstance(param, tuple) else param
+        for key, param in m.get_params()
+    }
 
 
 def _force_text(s: str | bytes, encoding: str = 'utf-8', errors: str = 'strict') -> str:
