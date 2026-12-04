@@ -102,6 +102,17 @@ def test_negotiate_locale():
     assert core.negotiate_locale(['no', 'sv'], ['nb_NO', 'sv_SE']) == 'nb_NO'
 
 
+def test_locale_aliases_can_be_disabled(monkeypatch):
+    monkeypatch.setenv('LC_MESSAGES', 'en')
+    assert default_locale('LC_MESSAGES') == 'en_US'
+    assert default_locale('LC_MESSAGES', aliases=None) == 'en'
+    assert Locale.default('LC_MESSAGES', aliases=None) == Locale('en')
+
+    assert core.negotiate_locale(['en'], ['en_US']) == 'en_US'
+    assert core.negotiate_locale(['en'], ['en_US'], aliases=None) is None
+    assert Locale.negotiate(['en'], ['en_US'], aliases=None) is None
+
+
 def test_parse_locale():
     assert core.parse_locale('zh_CN') == ('zh', 'CN', None, None)
     assert core.parse_locale('zh_Hans_CN') == ('zh', 'CN', 'Hans', None)
