@@ -1652,7 +1652,7 @@ class DateTimeFormat:
             elif month == 12 and self.value.day > 25 and self.get_week_of_year() <= 2:
                 value += 1
         year = self.format(value, num)
-        if num == 2:
+        if num == 2 and char != 'u':  # "uu" is a minimum width, not a truncation
             year = year[-2:]
         return year
 
