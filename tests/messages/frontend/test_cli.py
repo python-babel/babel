@@ -18,6 +18,7 @@ import pathlib
 import shutil
 import sys
 from datetime import datetime, timedelta
+from gettext import GNUTranslations
 from io import StringIO
 
 import pytest
@@ -512,6 +513,56 @@ def test_compile_fuzzy_catalog(cli):
     finally:
         if os.path.isfile(mo_file):
             os.unlink(mo_file)
+
+
+def test_compile_headerless_catalog(cli, tmp_path):
+    pot_file = tmp_path / 'messages.pot'
+    po_file = tmp_path / 'de' / 'LC_MESSAGES' / 'messages.po'
+    mo_file = tmp_path / 'de' / 'LC_MESSAGES' / 'messages.mo'
+    po_file.parent.mkdir(parents=True)
+
+    template = Catalog()
+    template.add('hello')
+    template.add('draft')
+    with open(pot_file, 'wb') as f:
+        write_po(f, template)
+
+    po_file.write_text(
+        'msgid "hello"\n'
+        'msgstr "Hallo"\n'
+        '\n'
+        '#, fuzzy\n'
+        'msgid "draft"\n'
+        'msgstr "Entwurf"\n',
+        encoding='utf-8',
+    )
+
+    cli.run([
+        'pybabel', 'update',
+        '--omit-header',
+        '-i', str(pot_file),
+        '-o', str(po_file),
+        '-l', 'de',
+    ])
+    cli.run(['pybabel', 'compile', '-i', str(po_file), '-o', str(mo_file), '-l', 'de'])
+
+    assert mo_file.is_file()
+    with open(mo_file, 'rb') as f:
+        translations = GNUTranslations(fp=f)
+    assert translations.gettext('hello') == 'Hallo'
+    assert translations.gettext('draft') == 'draft'
+
+    cli.run([
+        'pybabel', 'compile',
+        '--use-fuzzy',
+        '-i', str(po_file),
+        '-o', str(mo_file),
+        '-l', 'de',
+    ])
+    with open(mo_file, 'rb') as f:
+        translations = GNUTranslations(fp=f)
+    assert translations.gettext('hello') == 'Hallo'
+    assert translations.gettext('draft') == 'Entwurf'
 
 
 def test_compile_catalog_with_more_than_2_plural_forms(cli):
