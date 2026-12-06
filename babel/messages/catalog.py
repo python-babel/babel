@@ -17,6 +17,7 @@ from collections.abc import Iterable, Iterator
 from copy import copy
 from difflib import SequenceMatcher
 from email import message_from_string
+from email.utils import collapse_rfc2231_value
 from heapq import nlargest
 from itertools import groupby
 from string import Formatter
@@ -357,7 +358,7 @@ def parse_separated_header(value: str) -> dict[str, str]:
 
     m = Message()
     m['content-type'] = value
-    return dict(m.get_params())
+    return {name: collapse_rfc2231_value(value) for name, value in m.get_params()}
 
 
 def _force_text(s: str | bytes, encoding: str = 'utf-8', errors: str = 'strict') -> str:
