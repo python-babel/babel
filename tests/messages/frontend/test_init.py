@@ -361,3 +361,16 @@ msgstr[1] ""
     with open(get_po_file_path('en_US')) as f:
         actual_content = f.read()
     assert expected_content == actual_content
+
+
+def test_init_singular_plural_forms_without_warnings(frozen_time, init_cmd, capsys):
+    init_cmd.input_file = 'project/i18n/messages.pot'
+    init_cmd.locale = 'ja_JP'
+    init_cmd.output_dir = 'project/i18n'
+
+    init_cmd.finalize_options()
+    init_cmd.run()
+
+    assert "WARNING" not in capsys.readouterr().out
+    with open(get_po_file_path('ja_JP')) as f:
+        assert 'msgstr[0] ""\n\n' in f.read()
