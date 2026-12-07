@@ -605,8 +605,14 @@ class Catalog:
                     self.charset = charset
             elif name == 'plural-forms':
                 params = parse_separated_header(f" ;{value}")
-                self._num_plurals = int(params.get('nplurals', 2))
-                self._plural_expr = params.get('plural', '(n != 1)')
+                try:
+                    self._num_plurals = int(params.get('nplurals', 2))
+                except ValueError:
+                    # Ignore the placeholder values in gettext's templates
+                    # (`nplurals=INTEGER; plural=EXPRESSION;`).
+                    pass
+                else:
+                    self._plural_expr = params.get('plural', '(n != 1)')
             elif name == 'pot-creation-date':
                 # Keep last value instead of crashing on blank values
                 if value.strip():
