@@ -265,3 +265,131 @@ def test_issue_1134(case: str, abort_invalid: bool):
         output = pofile.read_po(buf)
         assert len(output) == 1
         assert output["foo"].string in ((''), ('', ''))
+
+
+@pytest.mark.parametrize(
+    ('first_line_prefix', 'width'),
+    [
+        ('msgid ', 76),
+        ('msgstr ', 76),
+        ('msgctxt ', 76),
+        ('msgid_plural ', 76),
+        ('msgstr[0] ', 76),
+        ('msgstr ', 40),
+    ],
+)
+def test_normalize_first_line_prefix_boundary(first_line_prefix, width):
+    fitting = 'a' * (width - len(first_line_prefix) - 2)
+    overflowing = 'a' * (width - len(first_line_prefix) - 1)
+
+    assert pofile.normalize(fitting, width=width, first_line_prefix=first_line_prefix) == f'"{fitting}"'
+    assert pofile.normalize(
+        overflowing,
+        width=width,
+        first_line_prefix=first_line_prefix,
+    ) == f'""\n"{overflowing}"'
+
+
+def test_normalize_obsolete_prefix_counted_once_per_line():
+    text = 'alpha beta gamma delta epsilon zeta eta theta'
+    result = pofile.normalize(
+        text,
+        prefix='#~ ',
+        width=40,
+        first_line_prefix='#~ msgstr ',
+    )
+    lines = result.splitlines()
+    assert lines[0] == '""'
+    for line in lines[1:]:
+        assert line.startswith('#~ "')
+        assert len(line) <= 40
+    # 5 + 31 = 36 < 40, whereas + 4 ('zeta') = 40 (not < 40)
+    assert lines[1] == '#~ "alpha beta gamma delta epsilon "'
+
+
+@pytest.mark.parametrize('width', [None, 0, -5])
+def test_normalize_disabled_wrapping(width):
+    single = 'x' * 120
+    assert pofile.normalize(single, width=width, first_line_prefix='msgstr ') == f'"{single}"'
+
+    multi = 'first ' * 20 + '\n' + 'second ' * 20
+    normalized = pofile.normalize(multi, prefix='#~ ', width=width, first_line_prefix='#~ msgstr ')
+    expected_first = 'first ' * 20
+    expected_second = 'second ' * 20
+    assert normalized == f'""\n#~ "{expected_first}\\n"\n#~ "{expected_second}"'
+
+
+def test_normalize_single_unbreakable_word_width_76_vs_1():
+    word = 'x' * 100
+    assert pofile.normalize(word, width=76, first_line_prefix='msgstr ') == f'""\n"{word}"'
+    assert pofile.normalize('foo', width=1, first_line_prefix='msgid ') == '"foo"'
+    assert pofile.normalize('', width=1, first_line_prefix='msgid ') == '""'
+
+
+@pytest.mark.parametrize(
+    ('text', 'width', 'first_line_prefix', 'expected'),
+    [
+        ('hello   ', 76, 'msgstr ', '"hello   "'),
+        ('hello   ', 12, 'msgstr ', '""\n"hello   "'),
+        ('a' * 66 + '\n', 76, 'msgstr ', '""\n"' + 'a' * 66 + '\\n"'),
+        ('alpha beta\n', 12, 'msgstr ', '""\n"alpha "\n"beta\\n"'),
+        ('  hello world  ', 12, 'msgstr ', '""\n"  hello "\n"world  "'),
+    ],
+)
+def test_normalize_trailing_whitespace_and_newlines(text, width, first_line_prefix, expected):
+    assert pofile.normalize(text, width=width, first_line_prefix=first_line_prefix) == expected
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        '',
+        'a',
+        'hello world',
+        'say "hi"\t\\there',
+        'a' * 67,
+        'a' * 68,
+        'a' * 74,
+        'a' * 100,
+        'a' * 66 + '\n',
+        '  leading and trailing  ',
+        'line1\nline2\n',
+        'line1\n\nline3\n',
+        'word ' * 25,
+        'supercalifragilisticexpialidocious',
+    ],
+)
+@pytest.mark.parametrize('width', [1, 10, 15, 40, 76, 120, None, 0, -5])
+@pytest.mark.parametrize('first_line_prefix', [None, 'msgid ', 'msgstr ', 'msgid_plural '])
+def test_normalize_denormalize_roundtrip(text, width, first_line_prefix):
+    normalized = pofile.normalize(text, width=width, first_line_prefix=first_line_prefix)
+    assert pofile.denormalize(normalized) == text
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        '',
+        'short',
+        'a' * 65,
+        'a' * 66,
+        'alpha beta gamma delta epsilon zeta eta theta',
+        'line1\nline2\n',
+    ],
+)
+@pytest.mark.parametrize('width', [15, 40, 76, None, 0])
+def test_normalize_denormalize_obsolete_prefix_roundtrip(text, width):
+    normalized = pofile.normalize(
+        text,
+        prefix='#~ ',
+        width=width,
+        first_line_prefix='#~ msgstr ',
+    )
+    if '\n' in normalized:
+        stripped = '\n'.join(
+            line.removeprefix('#~ ') if idx > 0 else line
+            for idx, line in enumerate(normalized.splitlines())
+        )
+    else:
+        stripped = normalized
+    assert pofile.denormalize(stripped) == text

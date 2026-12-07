@@ -465,7 +465,13 @@ def escape(string: str) -> str:
     ).replace('\n', '\\n').replace('"', '\\"')
 
 
-def normalize(string: str, prefix: str = '', width: int = 76) -> str:
+def normalize(
+    string: str,
+    prefix: str = '',
+    width: int = 76,
+    *,
+    first_line_prefix: str | None = None,
+) -> str:
     r"""Convert a string into a format that is appropriate for .po files.
 
     >>> print(normalize('''Say:
@@ -488,42 +494,61 @@ def normalize(string: str, prefix: str = '', width: int = 76) -> str:
     :param prefix: a string that should be prepended to every line
     :param width: the maximum line width; use `None`, 0, or a negative number
                   to completely disable line wrapping
+    :param first_line_prefix: an optional prefix already present on the first
+                              line before the returned string; defaults to
+                              `prefix` when `None`
     """
-    if width and width > 0:
-        prefixlen = len(prefix)
-        lines = []
-        for line in string.splitlines(True):
-            if len(escape(line)) + prefixlen > width:
-                chunks = WORD_SEP.split(line)
-                chunks.reverse()
-                while chunks:
-                    buf = []
-                    size = 2
-                    while chunks:
-                        length = len(escape(chunks[-1])) - 2 + prefixlen
-                        if size + length < width:
-                            buf.append(chunks.pop())
-                            size += length
-                        else:
-                            if not buf:
-                                # handle long chunks by putting them on a
-                                # separate line
-                                buf.append(chunks.pop())
-                            break
-                    lines.append(''.join(buf))
-            else:
-                lines.append(line)
-    else:
-        lines = string.splitlines(True)
-
-    if len(lines) <= 1:
+    if not string:
         return escape(string)
 
-    # Remove empty trailing line
-    if lines and not lines[-1]:
-        del lines[-1]
-        lines[-1] += '\n'
-    return '""\n' + '\n'.join([(prefix + escape(line)) for line in lines])
+    raw_lines = string.splitlines(True)
+
+    if not width or width <= 0:
+        if len(raw_lines) <= 1:
+            return escape(string)
+        return '""\n' + '\n'.join(prefix + escape(line) for line in raw_lines)
+
+    prefixlen = len(prefix)
+    first_prefix_len = (
+        len(first_line_prefix) if first_line_prefix is not None else prefixlen
+    )
+
+    if len(raw_lines) == 1:
+        escaped = escape(string)
+        if first_prefix_len + len(escaped) <= width:
+            return escaped
+        if prefixlen + len(escaped) <= width:
+            return f'""\n{prefix}{escaped}'
+
+    lines = []
+    for line in raw_lines:
+        if len(escape(line)) + prefixlen > width:
+            chunks = [c for c in WORD_SEP.split(line) if c]
+            chunks.reverse()
+            while chunks:
+                buf = []
+                size = 2 + prefixlen
+                while chunks:
+                    length = len(escape(chunks[-1])) - 2
+                    if size + length < width:
+                        buf.append(chunks.pop())
+                        size += length
+                    else:
+                        if not buf:
+                            # handle long chunks by putting them on a
+                            # separate line
+                            buf.append(chunks.pop())
+                        break
+                lines.append(''.join(buf))
+        else:
+            lines.append(line)
+
+    if len(lines) == 1:
+        if first_prefix_len + 2 <= width:
+            return f'""\n{prefix}{escape(lines[0])}'
+        return escape(string)
+
+    return '""\n' + '\n'.join(prefix + escape(line) for line in lines)
 
 
 def _enclose_filename_if_necessary(filename: str) -> str:
@@ -664,39 +689,49 @@ def generate_po(
             parts.append(string)
         return '\n'.join(parts)
 
+    def _format_field(keyword: str, value: str, prefix: str = '') -> str:
+        first_prefix = f"{prefix}{keyword} "
+        normalized = normalize(
+            value,
+            prefix=prefix,
+            width=width,
+            first_line_prefix=first_prefix,
+        )
+        return f"{first_prefix}{normalized}\n"
+
     def _format_conflict(message, conflicts: list[ConflictInfo], prefix=''):
         if message.context:
-            yield f"{prefix}msgctxt {normalize(message.context, prefix=prefix, width=width)}\n"
+            yield _format_field("msgctxt", message.context, prefix)
 
         if isinstance(message.id, (list, tuple)):
-            yield f"{prefix}msgid {normalize(message.id[0], prefix=prefix, width=width)}\n"
-            yield f"{prefix}msgid_plural {normalize(message.id[1], prefix=prefix, width=width)}\n"
+            yield _format_field("msgid", message.id[0], prefix)
+            yield _format_field("msgid_plural", message.id[1], prefix)
             for idx in range(catalog.num_plurals):
                 string = _get_conflict_string(conflicts, plural_index=idx)
-                yield f"{prefix}msgstr[{idx:d}] {normalize(string, prefix=prefix, width=width)}\n"
+                yield _format_field(f"msgstr[{idx:d}]", string, prefix)
         else:
-            yield f"{prefix}msgid {normalize(message.id, prefix=prefix, width=width)}\n"
+            yield _format_field("msgid", message.id, prefix)
             string = _get_conflict_string(conflicts)
-            yield f"{prefix}msgstr {normalize(string, prefix=prefix, width=width)}\n"
+            yield _format_field("msgstr", string, prefix)
 
     def _format_message(message, prefix=''):
         if isinstance(message.id, (list, tuple)):
             if message.context:
-                yield f"{prefix}msgctxt {normalize(message.context, prefix=prefix, width=width)}\n"
-            yield f"{prefix}msgid {normalize(message.id[0], prefix=prefix, width=width)}\n"
-            yield f"{prefix}msgid_plural {normalize(message.id[1], prefix=prefix, width=width)}\n"
+                yield _format_field("msgctxt", message.context, prefix)
+            yield _format_field("msgid", message.id[0], prefix)
+            yield _format_field("msgid_plural", message.id[1], prefix)
 
             for idx in range(catalog.num_plurals):
                 try:
                     string = message.string[idx]
                 except IndexError:
                     string = ''
-                yield f"{prefix}msgstr[{idx:d}] {normalize(string, prefix=prefix, width=width)}\n"
+                yield _format_field(f"msgstr[{idx:d}]", string, prefix)
         else:
             if message.context:
-                yield f"{prefix}msgctxt {normalize(message.context, prefix=prefix, width=width)}\n"
-            yield f"{prefix}msgid {normalize(message.id, prefix=prefix, width=width)}\n"
-            yield f"{prefix}msgstr {normalize(message.string or '', prefix=prefix, width=width)}\n"
+                yield _format_field("msgctxt", message.context, prefix)
+            yield _format_field("msgid", message.id, prefix)
+            yield _format_field("msgstr", message.string or '', prefix)
 
     for message in _sort_messages(catalog, sort_by=sort_by):
         if not message.id:  # This is the header "message"
