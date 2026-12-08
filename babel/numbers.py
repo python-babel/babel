@@ -1176,6 +1176,17 @@ def parse_decimal(
         ...
     NumberFormatError: '0.00' is not a properly formatted decimal number. Did you mean '0'?
 
+    The infinity and NaN values that `format_decimal` produces are parsed back:
+
+    >>> parse_decimal('∞', locale='en_US')
+    Decimal('Infinity')
+    >>> parse_decimal('-∞', locale='en_US')
+    Decimal('-Infinity')
+    >>> parse_decimal('∞', numbering_system='latn', locale='ar_EG')
+    Decimal('Infinity')
+    >>> parse_decimal('NaN', locale='en_US')
+    Decimal('NaN')
+
     :param string: the string to parse
     :param locale: the `Locale` object or locale identifier. Defaults to the system numeric locale.
     :param strict: controls whether numbers formatted in a weird way are
@@ -1189,6 +1200,14 @@ def parse_decimal(
     locale = Locale.parse(locale or LC_NUMERIC)
     group_symbol = get_group_symbol(locale, numbering_system=numbering_system)
     decimal_symbol = get_decimal_symbol(locale, numbering_system=numbering_system)
+
+    # `format_decimal` renders infinity as the locale's infinity symbol, which
+    # `Decimal` cannot read; NaN it writes as the literal "NaN", which Decimal
+    # does accept. Only the infinity symbol is locale data here, and it is the
+    # one value whose formatted output could not be parsed back.
+    infinity_symbol = get_infinity_symbol(locale, numbering_system=numbering_system)
+    if infinity_symbol and infinity_symbol in string:
+        string = string.replace(infinity_symbol, 'Infinity')
 
     if not strict and (
         group_symbol in SPACE_CHARS  # if the grouping symbol is a kind of space,
