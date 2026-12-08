@@ -565,6 +565,35 @@ def test_parse_decimal():
         numbers.parse_decimal('2,109,998', locale='de')
 
 
+@pytest.mark.parametrize('locale', ['en_US', 'de_DE', 'fr_FR', 'ar_EG', 'en_US_POSIX'])
+@pytest.mark.parametrize('value', [float('inf'), float('-inf')])
+def test_parse_decimal_round_trips_formatted_infinity(locale, value):
+    """`format_decimal` emits a locale symbol for infinity that must parse back."""
+    formatted = numbers.format_decimal(value, locale=locale)
+    parsed = numbers.parse_decimal(formatted, locale=locale)
+    assert parsed == decimal.Decimal(value)
+    # NaN already round-trips; the two special values stay distinguishable.
+    assert parsed.is_nan() is False
+
+
+def test_parse_decimal_reads_infinity_in_default_numbering_system():
+    """The infinity symbol is the same in every numbering system, but the decimal
+    separator is not, so the parse has to honour the numbering system it is given."""
+    formatted = numbers.format_decimal(float('inf'), locale='ar_EG', numbering_system='default')
+    assert numbers.parse_decimal(formatted, locale='ar_EG', numbering_system='default') == decimal.Decimal('Infinity')
+
+
+@pytest.mark.parametrize('string', ['∞∞', '12∞', '∞12'])
+def test_parse_decimal_rejects_infinity_mixed_with_other_text(string):
+    """Translating the symbol must not turn malformed input into a valid number."""
+    with pytest.raises(numbers.NumberFormatError, match="is not a valid decimal number"):
+        numbers.parse_decimal(string, locale='en_US')
+
+
+def test_parse_decimal_still_parses_nan():
+    assert numbers.parse_decimal('NaN', locale='en_US').is_nan()
+
+
 @pytest.mark.parametrize(
     'string',
     [
