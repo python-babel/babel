@@ -1641,25 +1641,27 @@ def _parse_config_object(config: dict, *, filename="(unknown)"):
         if not isinstance(pattern, list):
             pattern = [pattern]
 
-        if keywords_val := entry.pop("keywords", None):
+        keywords_val = entry.pop("keywords", None)
+        if keywords_val is not None and not isinstance(keywords_val, (str, list)):
+            raise ConfigurationError(
+                f"{filename}: mappings[{idx}]: 'keywords' must be a string or list, got {keywords_val!r}",
+            )
+        if keywords_val:
             if isinstance(keywords_val, str):
                 entry["keywords"] = parse_keywords(listify_value(keywords_val))
-            elif isinstance(keywords_val, list):
-                entry["keywords"] = parse_keywords(keywords_val)
             else:
-                raise ConfigurationError(
-                    f"{filename}: mappings[{idx}]: 'keywords' must be a string or list, got {keywords_val!r}",
-                )
+                entry["keywords"] = parse_keywords(keywords_val)
 
-        if comments_val := entry.pop("add_comments", None):
+        comments_val = entry.pop("add_comments", None)
+        if comments_val is not None and not isinstance(comments_val, (str, list)):
+            raise ConfigurationError(
+                f"{filename}: mappings[{idx}]: 'add_comments' must be a string or list, got {comments_val!r}",
+            )
+        if comments_val:
             if isinstance(comments_val, str):
                 entry["add_comments"] = [comments_val]
-            elif isinstance(comments_val, list):
-                entry["add_comments"] = comments_val
             else:
-                raise ConfigurationError(
-                    f"{filename}: mappings[{idx}]: 'add_comments' must be a string or list, got {comments_val!r}",
-                )
+                entry["add_comments"] = comments_val
 
         for pat in pattern:
             if not isinstance(pat, str):
