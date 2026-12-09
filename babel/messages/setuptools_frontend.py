@@ -65,6 +65,20 @@ class extract_messages(frontend.ExtractMessages, Command):
         )
     """
 
+    # Setuptools keeps only the last occurrence of an option; pybabel
+    # deliberately supports repeating --keywords.
+    user_options = [
+        (
+            option,
+            short,
+            "space-separated keywords in addition to the defaults "
+            "(supply all keywords in one option)",
+        )
+        if option == "keywords="
+        else (option, short, help_text)
+        for option, short, help_text in frontend.ExtractMessages.user_options
+    ]
+
 
 class init_catalog(frontend.InitCatalog, Command):
     """New catalog initialization command for use in ``setup.py`` scripts.

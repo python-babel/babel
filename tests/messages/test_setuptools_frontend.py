@@ -48,6 +48,57 @@ def test_extract_distutils_keyword_arg_388(kwarg, expected):
     assert set(cmdinst.add_comments) == {"Bar", "Foo"}
 
 
+def test_extract_distutils_keywords_help(capsys):
+    from babel.messages import setuptools_frontend
+
+    dist = Distribution(
+        attrs={
+            "cmdclass": setuptools_frontend.COMMANDS,
+            "script_args": ["extract_messages", "--help"],
+            "script_name": "setup.py",
+        },
+    )
+    dist.parse_command_line()
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "supply all keywords in one option" in help_text
+    assert "may be repeated multiple times" not in help_text
+
+
+def test_extract_distutils_custom_keywords_from_one_option(tmp_path, monkeypatch):
+    from babel.messages.pofile import read_po
+
+    monkeypatch.chdir(tmp_path)
+    Path("setup.py").write_text(
+        "from setuptools import setup\n"
+        "from babel.messages.setuptools_frontend import extract_messages\n"
+        "setup(name='keywords', version='0.1', "
+        "cmdclass={'extract_messages': extract_messages})\n",
+        encoding="utf-8",
+    )
+    Path("messages.py").write_text(
+        'translate("first message")\ntranslate_plural("one item", "many items", count)\n',
+        encoding="utf-8",
+    )
+    subprocess.check_call(
+        [
+            sys.executable,
+            "setup.py",
+            "extract_messages",
+            "--no-default-keywords",
+            "-k",
+            "translate translate_plural:1,2",
+            "--input-paths",
+            "messages.py",
+            "-o",
+            "messages.pot",
+        ],
+    )
+    with Path("messages.pot").open("rb") as pot:
+        catalog = read_po(pot)
+    assert catalog.get("first message") is not None
+    assert catalog["one item"].id == ("one item", "many items")
+
+
 def test_setuptools_commands(tmp_path, monkeypatch):
     """
     Smoke-tests all of the setuptools versions of the commands in turn.
