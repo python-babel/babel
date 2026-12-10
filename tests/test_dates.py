@@ -147,6 +147,18 @@ def test_format_time_with_float(timezone_getter):
     assert dates.format_time(epoch, format='long', locale='en_US') == '3:30:29\u202fPM UTC'
 
 
+@pytest.mark.parametrize('as_timestamp', [False, True])
+def test_format_time_uses_date_in_display_timezone(timezone_getter, as_timestamp):
+    # The UTC date is the first day of DST, but it is still March 7 in Los Angeles.
+    instant = datetime(2026, 3, 8, 1, 30, tzinfo=UTC)
+    value = instant.timestamp() if as_timestamp else instant
+    tz = timezone_getter('America/Los_Angeles')
+    with freeze_time('2026-07-01'):
+        assert dates.format_time(value, 'HH:mm zzzz XXX', tzinfo=tz, locale='en_US') == (
+            '17:30 Pacific Standard Time -08:00'
+        )
+
+
 def test_format_time_with_date_fields_in_pattern():
     with pytest.raises(AttributeError):
         dates.format_time(datetime(2007, 4, 1), 'yyyy-MM-dd HH:mm', locale='en')
