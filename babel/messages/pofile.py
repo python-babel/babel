@@ -352,6 +352,11 @@ class PoFileParser:
                 if line[1:2] == '-':
                     self._invalid_pofile(line, lineno, 'cannot parse po file with conflicts')
 
+                # Previous obsolete message IDs are comments, not keywords.
+                if line.startswith('#~|'):
+                    self._finish_current_message()
+                    continue
+
                 if line[1:2] == '~':
                     self._process_message_line(lineno, line[2:].lstrip(), obsolete=True)
                 else:

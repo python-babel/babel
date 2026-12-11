@@ -20,6 +20,43 @@ from babel.messages.catalog import Catalog
 from babel.messages.pofile import _enclose_filename_if_necessary, _extract_locations
 
 
+@pytest.mark.parametrize('ignore_obsolete', [False, True])
+@pytest.mark.parametrize('abort_invalid', [False, True])
+@pytest.mark.parametrize('previous_lines', [
+    '#~| msgid "Previous"\n',
+    '#~| msgctxt "old-context"\n#~| msgid "Previous"\n#~| " continued"\n',
+])
+def test_read_po_obsolete_previous_comments_preserve_active_message(
+    ignore_obsolete, abort_invalid, previous_lines,
+):
+    source = (
+        'msgctxt "ctx-a"\n'
+        'msgid "Active"\n'
+        'msgstr "Activo"\n\n'
+        + previous_lines
+        + '#~ msgctxt "ctx-b"\n'
+        '#~ msgid "Obsolete"\n'
+        '#~ msgstr "Obsoleto"\n\n'
+        'msgid "Next"\n'
+        'msgstr "Siguiente"\n'
+    )
+    catalog = pofile.read_po(
+        BytesIO(source.encode('utf-8')),
+        ignore_obsolete=ignore_obsolete,
+        abort_invalid=abort_invalid,
+    )
+
+    assert [(m.id, m.context, m.string) for m in catalog if m.id] == [
+        ('Active', 'ctx-a', 'Activo'),
+        ('Next', None, 'Siguiente'),
+    ]
+    if ignore_obsolete:
+        assert not catalog.obsolete
+    else:
+        assert list(catalog.obsolete) == [('Obsolete', 'ctx-b')]
+        assert catalog.obsolete[('Obsolete', 'ctx-b')].string == 'Obsoleto'
+
+
 @pytest.mark.parametrize(
     ('prefix', 'attribute'),
     [('#.', 'auto_comments'), ('#', 'user_comments')],
