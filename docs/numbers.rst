@@ -155,20 +155,17 @@ Examples:
 .. code-block:: pycon
 
     >>> parse_decimal('1,099.98', locale='en_US')
-    1099.98
+    Decimal('1099.98')
     >>> parse_decimal('1.099,98', locale='de')
-    1099.98
+    Decimal('1099.98')
     >>> parse_decimal('2,109,998', locale='de')
     Traceback (most recent call last):
       ...
-    NumberFormatError: '2,109,998' is not a valid decimal number
+    babel.numbers.NumberFormatError: '2,109,998' is not a valid decimal number
 
-Note: as of version 2.8.0, the ``parse_number`` function has limited
-functionality. It can remove group symbols of certain locales from numeric
-strings, but may behave unexpectedly until its logic handles more encoding
-issues and other special cases.
-
-Examples:
+For integers, use ``parse_number``. In locales that group digits with a space,
+you can use an ordinary space, a non-breaking space, or a narrow non-breaking
+space consistently between groups.
 
 .. code-block:: pycon
 
@@ -176,8 +173,11 @@ Examples:
     1099
     >>> parse_number('1.099.024', locale='de')
     1099024
-    >>> parse_number('123' + '\xa0' + '4567', locale='ru')
+    >>> parse_number('1\xa0234\xa0567', locale='ru')
     1234567
-    >>> parse_number('123 4567', locale='ru')
+    >>> parse_number('1 234 567', locale='ru')
+    1234567
+    >>> parse_number('1 234', locale='en_US')
+    Traceback (most recent call last):
       ...
-    NumberFormatError: '123 4567' is not a valid number
+    babel.numbers.NumberFormatError: '1 234' is not a valid number
