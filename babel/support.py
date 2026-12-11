@@ -377,6 +377,9 @@ class LazyProxy:
     def __eq__(self, other: object) -> bool:
         return self.value == other
 
+    def __hash__(self) -> int:
+        return hash(self.value)
+
     def __ne__(self, other: object) -> bool:
         return self.value != other
 

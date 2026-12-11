@@ -61,6 +61,23 @@ def test_handle_attribute_error():
         _ = proxy.value
 
 
+def test_lazy_proxy_hash_matches_wrapped_value():
+    proxy = support.LazyProxy(str.upper, "name")
+
+    assert proxy == "NAME"
+    assert hash(proxy) == hash("NAME")
+    assert {proxy: "value"}["NAME"] == "value"
+    assert {"NAME": "value"}[proxy] == "value"
+    assert proxy in {"NAME"}
+
+
+def test_lazy_proxy_hash_of_unhashable_value_raises():
+    proxy = support.LazyProxy(list, [1, 2])
+
+    with pytest.raises(TypeError, match="unhashable type"):
+        hash(proxy)
+
+
 def test_lazy_proxy():
     def greeting(name='world'):
         return f"Hello, {name}!"
