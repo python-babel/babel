@@ -331,10 +331,7 @@ class CompileCatalog(CommandMixin):
             raise OptionError('you must specify either the output file or the base directory')
 
     def run(self):
-        n_errors = 0
-        for domain in self.domain:
-            for errors in self._run_domain(domain).values():
-                n_errors += len(errors)
+        n_errors = sum(self._run_domain(domain) for domain in self.domain)
         if n_errors:
             self.log.error('%d errors encountered.', n_errors)
         return 1 if n_errors else 0
@@ -366,7 +363,7 @@ class CompileCatalog(CommandMixin):
         if not locale_po_mo_triples:
             raise OptionError(f'no message catalogs found for domain {domain!r}')
 
-        catalogs_and_errors = {}
+        n_errors = 0
 
         for locale, po_file, mo_file in locale_po_mo_triples:
             with open(po_file, 'rb') as infile:
@@ -392,7 +389,21 @@ class CompileCatalog(CommandMixin):
                 self.log.info('catalog %s is marked as fuzzy, skipping', po_file)
                 continue
 
-            catalogs_and_errors[catalog] = catalog_errors = list(catalog.check())
+            try:
+                same_file = po_file.samefile(mo_file)
+            except FileNotFoundError:
+                same_file = False
+            if same_file:
+                self.log.error(
+                    'input catalog %s and output catalog %s refer to the same file',
+                    po_file,
+                    mo_file,
+                )
+                n_errors += 1
+                continue
+
+            catalog_errors = list(catalog.check())
+            n_errors += len(catalog_errors)
             for message, errors in catalog_errors:
                 for error in errors:
                     self.log.error('error: %s:%d: %s', po_file, message.lineno, error)
@@ -402,7 +413,7 @@ class CompileCatalog(CommandMixin):
             with open(mo_file, 'wb') as outfile:
                 write_mo(outfile, catalog, use_fuzzy=self.use_fuzzy)
 
-        return catalogs_and_errors
+        return n_errors
 
 
 def _make_directory_filter(ignore_patterns):
