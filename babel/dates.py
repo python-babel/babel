@@ -1296,7 +1296,7 @@ def get_period_id(
     :return: period ID. Something is always returned -- even if it's just "am" or "pm".
     """
     time = _get_time(time, tzinfo)
-    seconds_past_midnight = int(time.hour * 60 * 60 + time.minute * 60 + time.second)
+    seconds_past_midnight = time.hour * 60 * 60 + time.minute * 60 + time.second + time.microsecond / 1_000_000
     locale = Locale.parse(locale or LC_TIME)
 
     # The LDML rules state that the rules may not overlap, so iterating in arbitrary
