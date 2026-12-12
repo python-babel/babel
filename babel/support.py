@@ -378,6 +378,10 @@ class LazyProxy:
         return self.value == other
 
     def __hash__(self) -> int:
+        if not self._is_cache_enabled:
+            # The value can change between calls, so the hash could change
+            # while the proxy sits in a dict or set. Keep it unhashable.
+            raise TypeError("unhashable type: 'LazyProxy'")
         return hash(self.value)
 
     def __ne__(self, other: object) -> bool:

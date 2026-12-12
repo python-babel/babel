@@ -71,6 +71,14 @@ def test_lazy_proxy_hash_matches_wrapped_value():
     assert proxy in {"NAME"}
 
 
+def test_uncached_lazy_proxy_is_unhashable():
+    state = {"value": 1}
+    proxy = support.LazyProxy(lambda: state["value"], enable_cache=False)
+
+    with pytest.raises(TypeError, match="unhashable type"):
+        hash(proxy)
+
+
 def test_lazy_proxy_hash_of_unhashable_value_raises():
     proxy = support.LazyProxy(list, [1, 2])
 
