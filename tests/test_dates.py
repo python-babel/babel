@@ -171,6 +171,19 @@ def test_format_time_hour_formatting():
     assert dates.format_time(t, 'K a', locale=locale) == '0 PM'
 
 
+@pytest.mark.parametrize(
+    ('instant', 'expected'),
+    [
+        (time(0), '00:00:00.000 midnight'),
+        (time(0, microsecond=100_000), '00:00:00.100 morning'),
+        (time(12), '12:00:00.000 noon'),
+        (time(12, microsecond=100_000), '12:00:00.100 afternoon'),
+    ],
+)
+def test_format_time_exact_day_periods(instant, expected):
+    assert dates.format_time(instant, 'HH:mm:ss.SSS b', locale='en_US') == expected
+
+
 def test_format_timedelta_zero_seconds():
     td = timedelta(seconds=0)
     assert dates.format_timedelta(td, locale='en') == '0 seconds'
