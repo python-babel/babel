@@ -1076,11 +1076,13 @@ class Catalog:
 
         # Likewise, the Project-Id-Version header should follow the
         # template, so `update_catalog` doesn't leave the old version in
-        # the .po files. Don't let a template without project/version
-        # information (the placeholder defaults) clobber real values.
-        if template.project != 'PROJECT':
+        # the .po files. Project and version come from a single header,
+        # so update them together or not at all: a template without
+        # real project information (an empty header, or a placeholder
+        # such as Babel's PROJECT or xgettext's PACKAGE) must neither
+        # clobber real values nor mix with them.
+        if template.project not in ('', 'PROJECT', 'PACKAGE'):
             self.project = template.project
-        if template.version != 'VERSION':
             self.version = template.version
 
     def _to_fuzzy_match_key(self, key: tuple[str, str] | str) -> str:
