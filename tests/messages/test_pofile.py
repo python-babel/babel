@@ -63,6 +63,23 @@ def test_enclosed_filenames_in_location_comment():
     assert True is catalog.is_identical(catalog2)
 
 
+@pytest.mark.parametrize('separator', [' ', '\t', '\t ', ' \t'])
+def test_read_po_accepts_whitespace_after_directives(separator):
+    source = (
+        f'msgctxt{separator}"menu item"\n'
+        f'msgid{separator}"one apple"\n'
+        f'msgid_plural{separator}"many apples"\n'
+        f'msgstr[0]{separator}"one translated apple"\n'
+        f'msgstr[1]{separator}"many translated apples"\n'
+    )
+
+    catalog = pofile.read_po(StringIO(source), abort_invalid=True)
+    message = catalog.get('one apple', 'menu item')
+    assert message is not None
+    assert message.id == ('one apple', 'many apples')
+    assert message.string == ('one translated apple', 'many translated apples')
+
+
 @pytest.mark.parametrize('include_lineno', [False, True])
 @pytest.mark.parametrize(
     ('locations', 'with_lines', 'without_lines'),
