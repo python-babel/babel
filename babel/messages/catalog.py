@@ -1074,6 +1074,15 @@ class Catalog:
         if update_creation_date:
             self.creation_date = template.creation_date
 
+        # Likewise, the Project-Id-Version header should follow the
+        # template, so `update_catalog` doesn't leave the old version in
+        # the .po files. Don't let a template without project/version
+        # information (the placeholder defaults) clobber real values.
+        if template.project != 'PROJECT':
+            self.project = template.project
+        if template.version != 'VERSION':
+            self.version = template.version
+
     def _to_fuzzy_match_key(self, key: tuple[str, str] | str) -> str:
         """Converts a message key to a string suitable for fuzzy matching."""
         if isinstance(key, tuple):
