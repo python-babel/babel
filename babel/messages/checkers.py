@@ -55,6 +55,20 @@ def python_format(catalog: Catalog | None, message: Message) -> None:
     if not isinstance(msgstrs, (list, tuple)):
         msgstrs = (msgstrs,)
 
+    if message.pluralizable and _has_named_placeholders(msgids):
+        # The placeholders available at runtime are the same mapping no
+        # matter which plural form is selected, and the number of
+        # translations need not be two (e.g. nplurals=1 for Japanese or
+        # nplurals=3 for Polish), so a translation may use named
+        # placeholders from either the singular or the plural msgid.
+        # Validate against the union of both instead of pairing the first
+        # translation with the singular msgid and the rest with the plural.
+        combined = " ".join(msgids[:2])
+        for msgstr in msgstrs:
+            if msgstr:
+                _validate_format(combined, msgstr)
+        return
+
     if msgstrs[0]:
         _validate_format(msgids[0], msgstrs[0])
     if message.pluralizable:
@@ -63,6 +77,20 @@ def python_format(catalog: Catalog | None, message: Message) -> None:
         for msgstr in msgstrs[1:]:
             if msgstr:
                 _validate_format(msgids[1], msgstr)
+
+
+def _has_named_placeholders(msgids) -> bool:
+    """Whether the msgids use named (and no positional) placeholders."""
+    has_named = False
+    for msgid in msgids:
+        for match in PYTHON_FORMAT.finditer(msgid):
+            name, _format, typechar = match.groups()
+            if typechar == "%" and name is None:
+                continue
+            if name is None:
+                return False
+            has_named = True
+    return has_named
 
 
 def _validate_format(format: str, alternative: str) -> None:
@@ -155,14 +183,16 @@ def _validate_format(format: str, alternative: str) -> None:
     # otherwise the second string must not have names the first one
     # doesn't have and the types of those included must be compatible
     else:
-        type_map = dict(a)
+        type_map: dict[str, set[str]] = {}
+        for name, typechar in a:
+            type_map.setdefault(name, set()).add(typechar)
         for name, typechar in b:
             if name not in type_map:
                 raise TranslationError(f'unknown named placeholder {name!r}')
-            elif not _compatible(typechar, type_map[name]):
+            elif not any(_compatible(typechar, source_type) for source_type in type_map[name]):
                 raise TranslationError(
                     f'incompatible format for placeholder {name!r}: '
-                    f'{typechar!r} and {type_map[name]!r} are not compatible',
+                    f'{typechar!r} and {sorted(type_map[name])[0]!r} are not compatible',
                 )
 
 
