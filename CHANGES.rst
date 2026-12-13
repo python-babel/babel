@@ -37,6 +37,7 @@ Bugfixes
 
 * Core: Fix locale data corruption across locales by memoizing resolved data per instance by @akx in :gh:`1299`
 * Core: Key time zone names by canonical IANA zone IDs by @akx in :gh:`1417`
+* Dates: Compare the flexible day period when formatting an interval, so skeletons such as `hm` work for locales that spell the period with `B` by @13Sharad in :gh:`1575`
 * Dates: Fix `get_timezone_gmt` hour for negative fractional offsets by @vineethsaivs in :gh:`1291`
 * Dates: Handle 12 AM and 12 PM correctly in `parse_time` by @simpleqt in :gh:`1366`
 * Dates: Preserve fractional timedelta seconds until formatting by @nawaaaaaAaar in :gh:`1401`
