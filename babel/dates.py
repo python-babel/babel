@@ -1633,12 +1633,12 @@ class DateTimeFormat:
             return self.value.minute
         elif char == 'a':
             return int(self.value.hour >= 12)  # 0 for am, 1 for pm
-        elif char == 'b':
-            # Day period of the day, as in ``am``, ``noon`` or ``pm``.
-            return get_period_id(self.value.timetz(), locale=self.locale)
-        elif char == 'B':
-            # Flexible day period, as in ``in the morning`` or ``at night``.
-            return get_period_id(self.value.timetz(), type='selection', locale=self.locale)
+        elif char == 'b' or char == 'B':
+            # The day period, resolved the same way ``format_period`` resolves
+            # it, so a comparison agrees with what the pattern then renders:
+            # ``am``, ``noon`` or ``pm`` for ``b`` and ``in the morning`` or
+            # ``at night`` for ``B``.
+            return get_period_id(self.value, locale=self.locale)
         else:
             raise NotImplementedError(
                 f"Not implemented: extracting {char!r} from {self.value!r}",
