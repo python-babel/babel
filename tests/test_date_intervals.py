@@ -44,6 +44,18 @@ def test_format_interval_12_hour():
     assert formatted == "10:46\u2009\u2013\u200911:46\u202fAM"
 
 
+def test_format_interval_day_period():
+    # zh_Hant spells the "hm" interval formats with the flexible day period
+    # field (B), which the interval code has to be able to compare.
+    t2 = TEST_DT
+    t1 = t2 - datetime.timedelta(hours=1)
+    assert dates.format_interval(t1, t2, "hm", locale="zh_Hant") == "上午10:46至11:46"
+
+    t1 = datetime.datetime(2016, 1, 8, 11, 0)
+    t2 = datetime.datetime(2016, 1, 8, 14, 0)
+    assert dates.format_interval(t1, t2, "hm", locale="zh_Hant") == "上午11:00至下午2:00"
+
+
 def test_format_interval_invalid_skeleton():
     t1 = TEST_DATE
     t2 = TEST_DATE + datetime.timedelta(days=1)
