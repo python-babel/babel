@@ -55,6 +55,16 @@ def test_format_interval_day_period():
     t2 = datetime.datetime(2016, 1, 8, 14, 0)
     assert dates.format_interval(t1, t2, "hm", locale="zh_Hant") == "上午11:00至下午2:00"
 
+    # The comparison uses the same day period the formatter writes, so an
+    # instant that has its own label keeps it.
+    noon = datetime.datetime(2026, 12, 13, 12, 0)
+    assert dates.format_interval(
+        noon,
+        noon + datetime.timedelta(minutes=1),
+        "Bhm",
+        locale="en",
+    ) == "12:00 noon\u2009\u2013\u200912:01 in the afternoon"
+
 
 def test_format_interval_invalid_skeleton():
     t1 = TEST_DATE
