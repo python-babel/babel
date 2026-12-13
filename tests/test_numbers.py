@@ -610,6 +610,20 @@ def test_parse_decimal_strict_mixed_spaces():
         numbers.parse_decimal('10 99,98', locale='fr', strict=True)
 
 
+@pytest.mark.parametrize(
+    'string',
+    [
+        '1099,98 ',
+        ' 1099,98',
+        '\xa01099,98\xa0',
+    ],
+)
+def test_parse_decimal_strict_outer_whitespace(string):
+    # Leading/trailing spaces are outer whitespace, not grouping
+    # separators, so they do not trigger the strict grouping check.
+    assert decimal.Decimal('1099.98') == numbers.parse_decimal(string, locale='fr', strict=True)
+
+
 def test_parse_grouping():
     assert numbers.parse_grouping('##') == (1000, 1000)
     assert numbers.parse_grouping('#,###') == (3, 3)
