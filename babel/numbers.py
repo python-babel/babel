@@ -1121,15 +1121,10 @@ def parse_number(
     """
     group_symbol = get_group_symbol(locale, numbering_system=numbering_system)
 
-    if (
-        # if the grouping symbol is a kind of space,
-        group_symbol in SPACE_CHARS
-        # and the string to be parsed does not contain it,
-        and group_symbol not in string
-        # but it does contain any other kind of space instead,
-        and SPACE_CHARS_RE.search(string)
-    ):
-        # ... it's reasonable to assume it is taking the place of the grouping symbol.
+    if group_symbol in SPACE_CHARS and SPACE_CHARS_RE.search(string):
+        # If the grouping symbol is a kind of space, treat every kind of
+        # space in the string as the grouping symbol, even when the string
+        # mixes the locale's own space with other spaces.
         string = SPACE_CHARS_RE.sub(group_symbol, string)
 
     try:
@@ -1190,13 +1185,12 @@ def parse_decimal(
     group_symbol = get_group_symbol(locale, numbering_system=numbering_system)
     decimal_symbol = get_decimal_symbol(locale, numbering_system=numbering_system)
 
-    if not strict and (
-        group_symbol in SPACE_CHARS  # if the grouping symbol is a kind of space,
-        and group_symbol not in string  # and the string to be parsed does not contain it,
-        # but it does contain any other kind of space instead,
-        and SPACE_CHARS_RE.search(string)
-    ):
-        # ... it's reasonable to assume it is taking the place of the grouping symbol.
+    if group_symbol in SPACE_CHARS and SPACE_CHARS_RE.search(string):
+        # If the grouping symbol is a kind of space, treat every kind of
+        # space in the string as the grouping symbol, even when the string
+        # mixes the locale's own space with other spaces. In strict mode the
+        # properly-formatted comparison below still validates the grouping
+        # positions; only the identity of the space character is forgiven.
         string = SPACE_CHARS_RE.sub(group_symbol, string)
 
     try:
