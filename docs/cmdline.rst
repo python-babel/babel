@@ -325,11 +325,10 @@ The ``merge`` command allows updating files, optionally using a compendium as a 
                             overwrite existing translations with compendium entries
       --no-compendium-comment
                             do not add a comment for translations taken from a compendium
-      -U, --update          update def.po, do nothing if def.po already up to date
+      -U, --update          update def.po in place
       -o OUTPUT_FILE, --output-file=OUTPUT_FILE
-                            write output to specified file, the results are written
-                            to standard output if no output file is specified
-      --backup              make a backup of def.po
+                            write output to this file (required without --update)
+      --backup              back up def.po when using --update
       --suffix=SUFFIX       use SUFFIX as backup suffix instead of ~ (tilde)
       -N, --no-fuzzy-matching
                             do not use fuzzy matching
@@ -351,7 +350,8 @@ The compendium can be used in two modes:
 - Compendium overwrite mode: when using the ``--compendium-overwrite`` option, translations
   from the compendium take priority and replace those in the output file.
 
-The ``backup`` option is used to create a backup copy of the def.po file before updating it.
+Use ``--update`` to update ``def.po`` in place or ``--output-file`` to write the result to a separate file.
+With ``--update``, the ``--backup`` option saves a copy of ``def.po`` before updating it.
 The ``suffix`` option allows you to specify a custom suffix for the backup file (defaulting to ``~``).
 
 concat and merge usage scenarios
@@ -393,7 +393,7 @@ You need to update an existing translation file (`def.po`) based on a new templa
 
 .. code-block:: shell
 
-    pybabel merge -C my-compendium.po --backup def.po ref.pot
+    pybabel merge -C my-compendium.po --update --backup def.po ref.pot
 
 **Features:**
 

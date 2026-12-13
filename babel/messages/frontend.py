@@ -1201,10 +1201,9 @@ class MergeCatalog(CommandMixin):
         ('compendium=', 'C', 'additional library of message translations, may be specified more than once'),
         ('compendium-overwrite', None, 'overwrite existing translations with compendium entries'),
         ('no-compendium-comment', None, 'do not add a comment for translations taken from a compendium'),
-        ('update', 'U', 'update def.po, do nothing if def.po already up to date'),
-        ('output-file=', 'o', 'write output to specified file, the results are written '
-                              'to standard output if no output file is specified'),
-        ('backup', None, 'make a backup of def.po'),
+        ('update', 'U', 'update def.po in place'),
+        ('output-file=', 'o', 'write output to this file (required without --update)'),
+        ('backup', None, 'back up def.po when using --update'),
         ('suffix=', None, 'use SUFFIX as backup suffix instead of ~ (tilde)'),
         ('no-fuzzy-matching', 'N', 'do not use fuzzy matching'),
         ('no-location', None, 'do not include location comments with filename and line number'),
