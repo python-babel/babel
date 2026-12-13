@@ -1617,7 +1617,7 @@ class DateTimeFormat:
         else:
             raise KeyError(f"Unsupported date/time field {char!r}")
 
-    def extract(self, char: str) -> int:
+    def extract(self, char: str) -> int | str:
         char = str(char)[0]
         if char == 'y':
             return self.value.year
@@ -1633,6 +1633,12 @@ class DateTimeFormat:
             return self.value.minute
         elif char == 'a':
             return int(self.value.hour >= 12)  # 0 for am, 1 for pm
+        elif char == 'b':
+            # Day period of the day, as in ``am``, ``noon`` or ``pm``.
+            return get_period_id(self.value.timetz(), locale=self.locale)
+        elif char == 'B':
+            # Flexible day period, as in ``in the morning`` or ``at night``.
+            return get_period_id(self.value.timetz(), type='selection', locale=self.locale)
         else:
             raise NotImplementedError(
                 f"Not implemented: extracting {char!r} from {self.value!r}",
