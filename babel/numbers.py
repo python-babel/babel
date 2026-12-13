@@ -1091,6 +1091,26 @@ SPACE_CHARS = {
 SPACE_CHARS_RE = re.compile('|'.join(SPACE_CHARS))
 
 
+def _normalize_group_spaces(string: str, group_symbol: str) -> str:
+    """
+    Replace every kind of space in `string` with `group_symbol`.
+
+    Only spaces between other characters are replaced: leading and
+    trailing spaces are outer whitespace, not grouping separators, and
+    keep their previous meaning (for example, they do not trigger the
+    strict grouping check in `parse_decimal`).
+    """
+    core = string.strip(''.join(SPACE_CHARS))
+    if not core:
+        return string
+    start = string.index(core[0])
+    return (
+        string[:start]
+        + SPACE_CHARS_RE.sub(group_symbol, core)
+        + string[start + len(core):]
+    )
+
+
 def parse_number(
     string: str,
     locale: Locale | str | None = None,
@@ -1125,7 +1145,7 @@ def parse_number(
         # If the grouping symbol is a kind of space, treat every kind of
         # space in the string as the grouping symbol, even when the string
         # mixes the locale's own space with other spaces.
-        string = SPACE_CHARS_RE.sub(group_symbol, string)
+        string = _normalize_group_spaces(string, group_symbol)
 
     try:
         return int(string.replace(group_symbol, ''))
@@ -1191,7 +1211,7 @@ def parse_decimal(
         # mixes the locale's own space with other spaces. In strict mode the
         # properly-formatted comparison below still validates the grouping
         # positions; only the identity of the space character is forgiven.
-        string = SPACE_CHARS_RE.sub(group_symbol, string)
+        string = _normalize_group_spaces(string, group_symbol)
 
     try:
         parsed = decimal.Decimal(string.replace(group_symbol, '').replace(decimal_symbol, '.'))
