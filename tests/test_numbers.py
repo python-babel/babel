@@ -616,11 +616,17 @@ def test_parse_decimal_strict_mixed_spaces():
         '1099,98 ',
         ' 1099,98',
         '\xa01099,98\xa0',
+        # A space next to other padding whitespace is still padding,
+        # not a grouping separator.
+        '1099,98 \t',
+        '\t1099,98',
+        '1099,98\t ',
+        ' \t1099,98\t ',
     ],
 )
 def test_parse_decimal_strict_outer_whitespace(string):
-    # Leading/trailing spaces are outer whitespace, not grouping
-    # separators, so they do not trigger the strict grouping check.
+    # Leading/trailing whitespace is outer padding, not a grouping
+    # separator, so it does not trigger the strict grouping check.
     assert decimal.Decimal('1099.98') == numbers.parse_decimal(string, locale='fr', strict=True)
 
 
