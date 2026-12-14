@@ -1095,15 +1095,16 @@ def _normalize_group_spaces(string: str, group_symbol: str) -> str:
     """
     Replace every kind of space in `string` with `group_symbol`.
 
-    Only spaces between other characters are replaced: leading and
-    trailing spaces are outer whitespace, not grouping separators, and
-    keep their previous meaning (for example, they do not trigger the
-    strict grouping check in `parse_decimal`).
+    Only spaces with non-whitespace on both sides are replaced: leading
+    and trailing whitespace (spaces, tabs, and the like) is outer
+    padding, not a grouping separator, and keeps its previous meaning
+    (for example, it does not trigger the strict grouping check in
+    `parse_decimal`). The original padding is preserved as-is.
     """
-    core = string.strip(''.join(SPACE_CHARS))
+    core = string.strip()
     if not core:
         return string
-    start = string.index(core[0])
+    start = len(string) - len(string.lstrip())
     return (
         string[:start]
         + SPACE_CHARS_RE.sub(group_symbol, core)
