@@ -783,5 +783,9 @@ def _sort_messages(
     if sort_by == "message":
         messages.sort()
     elif sort_by == "location":
-        messages.sort(key=lambda m: m.locations)
+        # A PO reference may name a file without a line number. Sort it
+        # before numbered references to the same file.
+        messages.sort(key=lambda m: [
+            (filename, lineno is not None, lineno) for filename, lineno in m.locations
+        ])
     return messages
