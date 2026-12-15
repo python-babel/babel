@@ -5,7 +5,12 @@ import io
 import pytest
 
 from babel.messages import Catalog
-from babel.messages.extract import DEFAULT_KEYWORDS, extract, extract_python
+from babel.messages.extract import (
+    DEFAULT_KEYWORDS,
+    extract,
+    extract_javascript,
+    extract_python,
+)
 from babel.messages.mofile import read_mo
 from babel.messages.pofile import read_po
 from tests.benchmarks.helpers import build_catalog, dump_mo, dump_po
@@ -40,6 +45,22 @@ def view_{i}(request, count):
 PYTHON_SOURCE = (
     "from gettext import gettext, ngettext\n\n_ = gettext\n"
     + "".join(_VIEW_TEMPLATE.format(i=i) for i in range(7))
+).encode("utf-8")
+
+_COMPONENT_TEMPLATE = """
+export function View{i}({{ count, items }}) {{
+  const title = _("Page title {i}");
+  const body = gettext(`Body text for page {i}`);
+  const visible = items.filter((item) => /^[a-z]+{i}$/.test(item.slug) && item.rank / 2 > {i});
+  // NOTE: shown next to the item counter
+  const footer = ngettext("%(num)d item", "%(num)d items", count);
+  return <Page title={{title}} footer={{footer}}>{{body}} ({{visible.length}})</Page>;
+}}
+"""
+
+JAVASCRIPT_SOURCE = (
+    'import { gettext, ngettext } from "gettext";\n\nconst _ = gettext;\n'
+    + "".join(_COMPONENT_TEMPLATE.format(i=i) for i in range(7))
 ).encode("utf-8")
 
 
@@ -90,5 +111,14 @@ def test_extract_method_python(benchmark):
     # Same work as above, plus the extraction method lookup/dispatch in extract().
     def run():
         return list(extract("python", io.BytesIO(PYTHON_SOURCE), DEFAULT_KEYWORDS, ["NOTE:"]))
+
+    assert len(benchmark(run)) == 21
+
+
+def test_extract_javascript(benchmark):
+    def run():
+        return list(
+            extract_javascript(io.BytesIO(JAVASCRIPT_SOURCE), DEFAULT_KEYWORDS, ["NOTE:"], {}),
+        )
 
     assert len(benchmark(run)) == 21
