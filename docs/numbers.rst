@@ -23,6 +23,7 @@ Examples:
     '1.234'
     >>> format_decimal(1.2345, locale='sv_SE')
     '1,234'
+
     # Integers with thousand grouping
     >>> format_decimal(12345, locale='de_DE')
     '12.345'
@@ -105,7 +106,7 @@ current context before formatting a number or currency:
     >>> import decimal
     >>> from babel.numbers import format_decimal
     >>> with decimal.localcontext(decimal.Context(rounding=decimal.ROUND_DOWN)):
-    >>>    txt = format_decimal(123.99, format='#', locale='en_US')
+    ...     txt = format_decimal(123.99, format='#', locale='en_US')
     >>> txt
     '123'
 
@@ -137,9 +138,9 @@ Examples:
 .. doctest::
 
     >>> parse_decimal('1,099.98', locale='en_US')
-    1099.98
+    Decimal('1099.98')
     >>> parse_decimal('1.099,98', locale='de')
-    1099.98
+    Decimal('1099.98')
     >>> parse_decimal('2,109,998', locale='de')
     Traceback (most recent call last):
       ...
@@ -161,5 +162,8 @@ Examples:
     >>> parse_number('123' + '\xa0' + '4567', locale='ru')
     1234567
     >>> parse_number('123 4567', locale='ru')
+    1234567
+    >>> parse_number('1.099,98', locale='de')
+    Traceback (most recent call last):
       ...
-    NumberFormatError: '123 4567' is not a valid number
+    NumberFormatError: '1.099,98' is not a valid number
