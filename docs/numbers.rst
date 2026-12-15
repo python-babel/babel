@@ -10,13 +10,13 @@ Number Formatting
 Support for locale-specific formatting and parsing of numbers is provided by
 the ``babel.numbers`` module:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel.numbers import format_number, format_decimal, format_compact_decimal, format_percent
 
 Examples:
 
-.. code-block:: pycon
+.. doctest::
 
     # Numbers with decimal places
     >>> format_decimal(1.2345, locale='en_US')
@@ -39,7 +39,7 @@ based on the `Locale Data Markup Language specification`_ (LDML).
 
 Examples:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> format_decimal(-1.2345, format='#,##0.##;-#', locale='en')
     '-1.23'
@@ -100,7 +100,7 @@ By default, Python rounding mode is ``ROUND_HALF_EVEN`` which complies with
 `UTS #35 section 3.3`_.  Yet, the caller has the opportunity to tweak the
 current context before formatting a number or currency:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel.numbers import decimal, format_decimal
     >>> with decimal.localcontext(decimal.Context(rounding=decimal.ROUND_DOWN)):
@@ -146,13 +146,13 @@ Parsing Numbers
 
 Babel can also parse numeric data in a locale-sensitive manner:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel.numbers import parse_decimal, parse_number
 
 Examples:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> parse_decimal('1,099.98', locale='en_US')
     1099.98
@@ -170,7 +170,7 @@ issues and other special cases.
 
 Examples:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> parse_number('1,099', locale='en_US')
     1099
