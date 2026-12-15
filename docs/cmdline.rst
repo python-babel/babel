@@ -329,7 +329,7 @@ The ``merge`` command allows updating files, optionally using a compendium as a 
       -o OUTPUT_FILE, --output-file=OUTPUT_FILE
                             write output to this file (required without --update)
       --backup              back up def.po when using --update
-      --suffix=SUFFIX       use SUFFIX as backup suffix instead of ~ (tilde)
+      --suffix=SUFFIX       use SUFFIX as backup suffix instead of ~ (tilde) (only with --backup)
       -N, --no-fuzzy-matching
                             do not use fuzzy matching
       --no-location         do not include location comments with filename and line number
@@ -352,7 +352,7 @@ The compendium can be used in two modes:
 
 Use ``--update`` to update ``def.po`` in place or ``--output-file`` to write the result to a separate file.
 With ``--update``, the ``--backup`` option saves a copy of ``def.po`` before updating it.
-The ``suffix`` option allows you to specify a custom suffix for the backup file (defaulting to ``~``).
+The ``suffix`` option allows you to specify a custom suffix for the backup file (defaulting to ``~``). It only has an effect together with ``--backup``.
 
 concat and merge usage scenarios
 =================================

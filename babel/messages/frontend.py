@@ -1204,7 +1204,11 @@ class MergeCatalog(CommandMixin):
         ('update', 'U', 'update def.po in place'),
         ('output-file=', 'o', 'write output to this file (required without --update)'),
         ('backup', None, 'back up def.po when using --update'),
-        ('suffix=', None, 'use SUFFIX as backup suffix instead of ~ (tilde)'),
+        (
+            'suffix=',
+            None,
+            'use SUFFIX as backup suffix instead of ~ (tilde) (only with --backup)',
+        ),
         ('no-fuzzy-matching', 'N', 'do not use fuzzy matching'),
         ('no-location', None, 'do not include location comments with filename and line number'),
         ('width=', 'w', 'set output line width (default 76)'),
