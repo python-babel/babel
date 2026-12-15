@@ -113,7 +113,7 @@ For example:
     >>> format_time(t, "hh 'o''clock' a", locale='en')
     "03 o'clock PM"
     >>> format_time(t, 'H:mm a', locale='de')
-    '15:30 nachm.'
+    '15:30 PM'
 
     >>> dt = datetime(2007, 4, 1, 15, 30)
     >>> format_datetime(dt, "yyyyy.MMMM.dd GGG hh:mm a", locale='en')
