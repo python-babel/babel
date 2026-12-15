@@ -590,6 +590,18 @@ def test_parse_decimal_rejects_infinity_mixed_with_other_text(string):
         numbers.parse_decimal(string, locale='en_US')
 
 
+def test_parse_decimal_en_us_posix_infinity_whole_token_only():
+    """In locales whose infinity symbol is 'INF', whole-token matching must not break 'INFINITY'."""
+    assert numbers.parse_decimal('INF', locale='en_US_POSIX') == decimal.Decimal('Infinity')
+    assert numbers.parse_decimal('+INF', locale='en_US_POSIX') == decimal.Decimal('Infinity')
+    assert numbers.parse_decimal('-INF', locale='en_US_POSIX') == decimal.Decimal('-Infinity')
+    assert numbers.parse_decimal('INFINITY', locale='en_US_POSIX') == decimal.Decimal('Infinity')
+    assert numbers.parse_decimal('-INFINITY', locale='en_US_POSIX') == decimal.Decimal('-Infinity')
+    for bad in ('INFINF', '12INF', 'INF12'):
+        with pytest.raises(numbers.NumberFormatError, match="is not a valid decimal number"):
+            numbers.parse_decimal(bad, locale='en_US_POSIX')
+
+
 def test_parse_decimal_still_parses_nan():
     assert numbers.parse_decimal('NaN', locale='en_US').is_nan()
 

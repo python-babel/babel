@@ -1206,8 +1206,11 @@ def parse_decimal(
     # does accept. Only the infinity symbol is locale data here, and it is the
     # one value whose formatted output could not be parsed back.
     infinity_symbol = get_infinity_symbol(locale, numbering_system=numbering_system)
-    if infinity_symbol and infinity_symbol in string:
-        string = string.replace(infinity_symbol, 'Infinity')
+    if infinity_symbol:
+        if string == infinity_symbol:
+            string = 'Infinity'
+        elif string[:1] in ('+', '-') and string[1:] == infinity_symbol:
+            string = f'{string[0]}Infinity'
 
     if not strict and (
         group_symbol in SPACE_CHARS  # if the grouping symbol is a kind of space,
