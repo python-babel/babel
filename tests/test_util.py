@@ -97,6 +97,8 @@ from __future__ import \\
     print_function, \\
     division
 ''', _FF.print_function | _FF.division),
+    ('from __future__ import division  # reason, print_function', _FF.division),
+    ('from __future__ import (division, print_function)  # noqa', _FF.division | _FF.print_function),
 ])
 def test_parse_future(source, result):
     fp = BytesIO(source.encode('latin-1'))

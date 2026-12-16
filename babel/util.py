@@ -102,7 +102,7 @@ def parse_encoding(fp: IO[bytes]) -> str | None:
         fp.seek(pos)
 
 
-PYTHON_FUTURE_IMPORT_re = re.compile(r'from\s+__future__\s+import\s+\(*(.+)\)*')
+PYTHON_FUTURE_IMPORT_re = re.compile(r'from\s+__future__\s+import\s+\(*([^#\n]+)\)*')
 
 
 def parse_future_flags(fp: IO[bytes], encoding: str = 'latin-1') -> int:
