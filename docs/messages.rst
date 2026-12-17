@@ -358,12 +358,14 @@ script:
 
 .. code-block:: python
 
-    def setup(...
+    from setuptools import setup
 
+    setup(
         entry_points = """
         [babel.extractors]
         xxx = your.package:extract_xxx
         """,
+    )
 
 If using a ``pyproject.toml`` file, add something like the following:
 

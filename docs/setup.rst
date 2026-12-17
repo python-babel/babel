@@ -20,7 +20,7 @@ and ``setup.py`` is using ``setuptools``. For projects that use plain old
     from babel.messages import frontend as babel
 
     setup(
-        ...
+        # Other setup options...
         cmdclass = {'compile_catalog': babel.compile_catalog,
                     'extract_messages': babel.extract_messages,
                     'init_catalog': babel.init_catalog,
@@ -132,8 +132,7 @@ function:
 
 .. code-block:: python
 
-    setup(...
-
+    setup(
         message_extractors = {
             'foobar': [
                 ('**.py',                'python', None),
@@ -143,8 +142,6 @@ function:
                 })
             ],
         },
-
-        ...
     )
 
 
