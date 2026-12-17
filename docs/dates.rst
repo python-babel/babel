@@ -140,10 +140,8 @@ Date Fields
   |          |        | the padding, but for two letters it also specifies the |
   |          |        | maximum length.                                        |
   |          +--------+--------------------------------------------------------+
-  |          | ``Y``  | Same as ``y`` but uses the ISO year-week calendar. ISO |
-  |          |        | year-week increments after completing the last week of |
-  |          |        | the year. Therefore it may change a few days before or |
-  |          |        | after ``y``. Recommend use with the ``w`` Symbol.      |
+  |          | ``Y``  | Week-based year. Use with ``w``. Near the start or     |
+  |          |        | end of a calendar year, this can differ from ``y``.    |
   |          +--------+--------------------------------------------------------+
   |          | ``u``  | ??                                                     |
   +----------+--------+--------------------------------------------------------+
@@ -161,9 +159,8 @@ Date Fields
   |          |        | abbreviation, or four for the full name, or 5 for the  |
   |          |        | narrow name.                                           |
   +----------+--------+--------------------------------------------------------+
-  | Week     | ``w``  | Week of year according to the ISO year-week calendar.  |
-  |          |        | This may have 52 or 53 weeks depending on the year.    |
-  |          |        | Recommend use with the ``Y`` symbol.                   |
+  | Week     | ``w``  | Week of the year according to the locale. Use with     |
+  |          |        | ``Y`` for the corresponding week-based year.           |
   |          +--------+--------------------------------------------------------+
   |          | ``W``  | Week of month.                                         |
   +----------+--------+--------------------------------------------------------+
@@ -185,6 +182,17 @@ Date Fields
   |          +--------+--------------------------------------------------------+
   |          | ``c``  | ??                                                     |
   +----------+--------+--------------------------------------------------------+
+
+The first day of the week and the minimum number of days required in the
+first week of the year depend on the locale. For example, January 1, 1993
+falls in different week-based years in US and British English:
+
+    >>> from datetime import date
+    >>> from babel.dates import format_date
+    >>> format_date(date(1993, 1, 1), "Y-'W'ww", locale="en_US")
+    '1993-W01'
+    >>> format_date(date(1993, 1, 1), "Y-'W'ww", locale="en_GB")
+    '1992-W53'
 
 Time Fields
 -----------
