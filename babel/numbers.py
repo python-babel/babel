@@ -1199,8 +1199,17 @@ def parse_decimal(
         # ... it's reasonable to assume it is taking the place of the grouping symbol.
         string = SPACE_CHARS_RE.sub(group_symbol, string)
 
+    # Without this trap, Decimal silently returns NaN for malformed input.
+    context = decimal.getcontext()
+    if not context.traps[decimal.InvalidOperation]:
+        context = context.copy()
+        context.traps[decimal.InvalidOperation] = True
+
     try:
-        parsed = decimal.Decimal(string.replace(group_symbol, '').replace(decimal_symbol, '.'))
+        parsed = decimal.Decimal(
+            string.replace(group_symbol, '').replace(decimal_symbol, '.'),
+            context=context,
+        )
     except decimal.InvalidOperation as exc:
         raise NumberFormatError(f"{string!r} is not a valid decimal number") from exc
     if strict and group_symbol in string:
@@ -1214,6 +1223,7 @@ def parse_decimal(
             try:
                 parsed_alt = decimal.Decimal(
                     string.replace(decimal_symbol, '').replace(group_symbol, '.'),
+                    context=context,
                 )
             except decimal.InvalidOperation as exc:
                 raise NumberFormatError(
