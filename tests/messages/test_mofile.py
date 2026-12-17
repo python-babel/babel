@@ -13,6 +13,8 @@
 import os
 from io import BytesIO
 
+import pytest
+
 from babel.messages import Catalog, mofile
 from babel.support import Translations
 
@@ -29,6 +31,24 @@ def test_basics():
         assert catalog['bar'].string == 'Stange'
         assert catalog['foobar'].string == ['Fuhstange', 'Fuhstangen']
 
+
+@pytest.mark.parametrize('length', [0, 3, 19, 27, 35, 43, -1])
+def test_read_mo_truncated_catalog(tmp_path, length):
+    # The header message alone gives us a 28-byte header, two 8-byte
+    # descriptor tables and the strings they point to.
+    buf = BytesIO()
+    mofile.write_mo(buf, Catalog(locale='de'))
+    path = tmp_path / 'messages.mo'
+    path.write_bytes(buf.getvalue()[:length])
+
+    with path.open('rb') as fp, pytest.raises(OSError, match='File is corrupt') as exc:
+        mofile.read_mo(fp)
+    assert exc.value.filename == str(path)
+
+
+def test_read_mo_bad_magic():
+    with pytest.raises(OSError, match='Bad magic number'):
+        mofile.read_mo(BytesIO(b'nope'))
 
 
 def test_sorting():
