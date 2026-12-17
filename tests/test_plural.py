@@ -10,6 +10,7 @@
 # individuals. For the exact contribution history, see the revision
 # history and logs, available at https://github.com/python-babel/babel/commits/master/.
 import decimal
+import re
 
 import pytest
 
@@ -251,3 +252,22 @@ def test_gettext_compilation(locale):
     # Then test that the generated value indeed does not contain these.
     ru_rules_gettext = plural.to_gettext(ru_rules)
     assert not any(ch in ru_rules_gettext for ch in chars)
+
+
+@pytest.mark.parametrize('locale', ['ca', 'es', 'fr'])
+def test_compact_exponent_compilation(locale):
+    # The `c` and `e` operands are 0 for any number not written in compact
+    # decimal notation, so they must not end up as undefined names in the
+    # Gettext and JavaScript rules.
+    rules = localedata.load(locale)['plural_form'].rules
+    assert any(re.search(r'\b[ce]\b', rule) for rule in rules.values())
+    assert not re.search(r'\b[ce]\b', plural.to_gettext(rules))
+    assert not re.search(r'\b[ce]\b', plural.to_javascript(rules))
+
+
+def test_compact_exponent_to_gettext():
+    rule = {'many': 'e = 0 and i != 0 and i % 1000000 = 0 or c != 0..5', 'one': 'i = 1'}
+    assert plural.to_gettext(rule) == (
+        'nplurals=3; plural=((((((0 == 0)) && (!((n == 0)))) && (((n % 1000000) == 0)))'
+        ' || (!((0 >= 0 && 0 <= 5)))) ? 1 : ((n == 1)) ? 0 : 2);'
+    )
