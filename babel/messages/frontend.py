@@ -17,6 +17,7 @@ import optparse
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -405,6 +406,51 @@ class CompileCatalog(CommandMixin):
         return catalogs_and_errors
 
 
+def _parse_ignore_dirs(arg):
+    """
+    Parse ``--ignore-dirs`` values into a flat list of patterns.
+
+    Each value may contain multiple whitespace-separated patterns, so
+    ``--ignore-dirs=".venv build"`` is equivalent to repeating the option.
+    Patterns containing spaces (for directories such as ``Other Project``)
+    can be protected with shell-style quoting or escaping, e.g.
+    ``--ignore-dirs='"Other Project" build'`` or
+    ``--ignore-dirs='Other\\ Project'``.  A value whose quoting is
+    unbalanced falls back to plain whitespace splitting, preserving the
+    previous behaviour for patterns containing stray quote characters.
+
+    >>> _parse_ignore_dirs(".venv build")
+    ['.venv', 'build']
+    >>> _parse_ignore_dirs(['.venv', 'build'])
+    ['.venv', 'build']
+    >>> _parse_ignore_dirs('"Other Project" build')
+    ['Other Project', 'build']
+    >>> _parse_ignore_dirs([r"Other\\ Project"])
+    ['Other Project']
+    >>> _parse_ignore_dirs(None)
+    []
+    """
+    out = []
+
+    if arg is None:
+        return out
+    if not isinstance(arg, (list, tuple)):
+        arg = [arg]
+
+    for val in arg:
+        if val is None:
+            continue
+        if isinstance(val, (list, tuple)):
+            out.extend(_parse_ignore_dirs(val))
+            continue
+        text = str(val)
+        try:
+            out.extend(shlex.split(text))
+        except ValueError:
+            out.extend(text.split())
+    return [pattern for pattern in out if pattern]
+
+
 def _make_directory_filter(ignore_patterns):
     """
     Build a directory_filter function based on a list of ignore patterns.
@@ -471,7 +517,8 @@ class ExtractMessages(CommandMixin):
          'alias for input-paths (does allow files as well as directories).'),
         ('ignore-dirs=', None,
          'Patterns for directories to ignore when scanning for messages. '
-         'Separate multiple patterns with spaces (default ".* ._")'),
+         'Separate multiple patterns with spaces, quote patterns containing '
+         'spaces, or repeat the option (default ".* ._")'),
         ('header-comment=', None,
          'header comment for the catalog'),
         ('last-translator=', None,
@@ -589,7 +636,7 @@ class ExtractMessages(CommandMixin):
         elif self.add_location == 'file':
             self.include_lineno = False
 
-        ignore_dirs = listify_value(self.ignore_dirs)
+        ignore_dirs = _parse_ignore_dirs(self.ignore_dirs)
         if ignore_dirs:
             self.directory_filter = _make_directory_filter(ignore_dirs)
         else:
