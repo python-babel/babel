@@ -10,19 +10,20 @@ Number Formatting
 Support for locale-specific formatting and parsing of numbers is provided by
 the ``babel.numbers`` module:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel.numbers import format_number, format_decimal, format_compact_decimal, format_percent
 
 Examples:
 
-.. code-block:: pycon
+.. doctest::
 
     # Numbers with decimal places
     >>> format_decimal(1.2345, locale='en_US')
     '1.234'
     >>> format_decimal(1.2345, locale='sv_SE')
     '1,234'
+
     # Integers with thousand grouping
     >>> format_decimal(12345, locale='de_DE')
     '12.345'
@@ -39,7 +40,7 @@ based on the `Locale Data Markup Language specification`_ (LDML).
 
 Examples:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> format_decimal(-1.2345, format='#,##0.##;-#', locale='en')
     '-1.23'
@@ -100,11 +101,12 @@ By default, Python rounding mode is ``ROUND_HALF_EVEN`` which complies with
 `UTS #35 section 3.3`_.  Yet, the caller has the opportunity to tweak the
 current context before formatting a number or currency:
 
-.. code-block:: pycon
+.. doctest::
 
-    >>> from babel.numbers import decimal, format_decimal
+    >>> import decimal
+    >>> from babel.numbers import format_decimal
     >>> with decimal.localcontext(decimal.Context(rounding=decimal.ROUND_DOWN)):
-    >>>    txt = format_decimal(123.99, format='#', locale='en_US')
+    ...     txt = format_decimal(123.99, format='#', locale='en_US')
     >>> txt
     '123'
 
@@ -113,24 +115,6 @@ instance returned by ``decimal.getcontext``.  However, using a context manager
 is always more convenient due to the automatic restoration and the ability to
 nest them.
 
-Whatever mechanism is chosen, always make use of the ``decimal`` module imported
-from ``babel.numbers``.  For efficiency reasons, Babel uses the fastest decimal
-implementation available, such as `cdecimal`_.  These various implementation
-offer an identical API, but their types and instances do **not** interoperate
-with each other.
-
-For example, the previous example can be slightly modified to generate
-unexpected results on Python 2.7, with the `cdecimal`_ module installed:
-
-.. code-block:: pycon
-
-    >>> from decimal import localcontext, Context, ROUND_DOWN
-    >>> from babel.numbers import format_decimal
-    >>> with localcontext(Context(rounding=ROUND_DOWN)):
-    >>>    txt = format_decimal(123.99, format='#', locale='en_US')
-    >>> txt
-    '124'
-
 Changing other parameters such as the precision may also alter the results of
 the number formatting functions.  Remember to test your code to make sure it
 behaves as desired.
@@ -138,7 +122,6 @@ behaves as desired.
 .. _Decimal: https://docs.python.org/3/library/decimal.html#decimal-objects
 .. _Context: https://docs.python.org/3/library/decimal.html#context-objects
 .. _`UTS #35 section 3.3`: https://www.unicode.org/reports/tr35/tr35-numbers.html#Formatting
-.. _cdecimal: https://pypi.org/project/cdecimal/
 
 
 Parsing Numbers
@@ -146,38 +129,38 @@ Parsing Numbers
 
 Babel can also parse numeric data in a locale-sensitive manner:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel.numbers import parse_decimal, parse_number
 
 Examples:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> parse_decimal('1,099.98', locale='en_US')
-    1099.98
+    Decimal('1099.98')
     >>> parse_decimal('1.099,98', locale='de')
-    1099.98
+    Decimal('1099.98')
     >>> parse_decimal('2,109,998', locale='de')
     Traceback (most recent call last):
       ...
     NumberFormatError: '2,109,998' is not a valid decimal number
 
-Note: as of version 2.8.0, the ``parse_number`` function has limited
-functionality. It can remove group symbols of certain locales from numeric
-strings, but may behave unexpectedly until its logic handles more encoding
-issues and other special cases.
+For integers, use ``parse_number``. In locales that group digits with a space,
+you can use an ordinary space, a non-breaking space, or a narrow non-breaking
+space consistently between groups.
 
-Examples:
-
-.. code-block:: pycon
+.. doctest::
 
     >>> parse_number('1,099', locale='en_US')
     1099
     >>> parse_number('1.099.024', locale='de')
     1099024
-    >>> parse_number('123' + '\xa0' + '4567', locale='ru')
+    >>> parse_number('1\xa0234\xa0567', locale='ru')
     1234567
-    >>> parse_number('123 4567', locale='ru')
+    >>> parse_number('1 234 567', locale='ru')
+    1234567
+    >>> parse_number('1 234', locale='en_US')
+    Traceback (most recent call last):
       ...
-    NumberFormatError: '123 4567' is not a valid number
+    NumberFormatError: '1 234' is not a valid number

@@ -12,7 +12,7 @@ classes ``date``, ``datetime`` and/or ``time`` from the `datetime` package.
 Babel provides functions for locale-specific formatting of those objects in its
 ``dates`` module:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from datetime import date, datetime, time
     >>> from babel.dates import format_date, format_datetime, format_time
@@ -36,7 +36,7 @@ allows you to choose between one of four format variations:
 
 For example:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> format_date(d, format='short', locale='en')
     '4/1/07'
@@ -101,7 +101,7 @@ follows:
 
 For example:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> d = date(2007, 4, 1)
     >>> format_date(d, "EEE, MMM d, ''yy", locale='en')
@@ -113,7 +113,7 @@ For example:
     >>> format_time(t, "hh 'o''clock' a", locale='en')
     "03 o'clock PM"
     >>> format_time(t, 'H:mm a', locale='de')
-    '15:30 nachm.'
+    '15:30 PM'
 
     >>> dt = datetime(2007, 4, 1, 15, 30)
     >>> format_datetime(dt, "yyyyy.MMMM.dd GGG hh:mm a", locale='en')
@@ -239,7 +239,7 @@ human-readable representation. This happens at the cost of precision, as it
 chooses only the most significant unit (such as year, week, or hour) of the
 difference, and displays that:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from datetime import timedelta
     >>> from babel.dates import format_timedelta
@@ -256,7 +256,7 @@ unit is chosen: with ``threshold`` you set the value after which the
 presentation switches to the next larger unit, and with ``granularity`` you
 can limit the smallest unit to display:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> delta = timedelta(days=6)
     >>> format_timedelta(delta, threshold=1.2, locale='en_US')
@@ -281,7 +281,7 @@ Timezone objects from `pytz`_ are accepted wherever a ``tzinfo`` is required,
 but Babel itself does not create them. You can directly interface with
 :mod:`zoneinfo` from within Babel:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from datetime import time
     >>> from babel.dates import get_timezone, UTC
@@ -297,7 +297,7 @@ You can use Babel together with ``zoneinfo`` or ``pytz`` to apply a time-zone
 to any ``datetime`` or ``time`` object for display, leaving the original
 information unchanged:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> british = get_timezone('Europe/London')
     >>> format_datetime(dt, 'H:mm zzzz', tzinfo=british, locale='en_US')
@@ -312,7 +312,8 @@ should be used.
 Babel also provides support for working with the local timezone of
 your operating system.  It's provided through the ``LOCALTZ`` constant:
 
-.. code-block:: pycon
+.. doctest::
+    :options: +SKIP
 
     >>> from babel.dates import LOCALTZ, get_timezone_name
     >>> LOCALTZ
@@ -332,7 +333,7 @@ is actually quite complicated. Babel implements it in separately usable
 functions in the ``babel.dates`` module, most importantly the
 ``get_timezone_name`` function:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel import Locale
     >>> from babel.dates import get_timezone_name, get_timezone
@@ -348,7 +349,7 @@ pass just the time-zone, Babel does not know whether daylight savings time is
 in effect, so it uses a generic representation, which is useful for example to
 display a list of time-zones to the user.
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from datetime import datetime
 
