@@ -214,3 +214,82 @@ _('world')
     assert len(messages) == 2
     assert messages[0][1] == 'hello'
     assert messages[1][1] == 'world'
+
+
+@pytest.mark.parametrize(
+    ('method', 'source', 'expected'),
+    [
+        (
+            'python',
+            b"""\
+dpgettext('domain')
+dnpgettext('domain')
+obj.dpgettext(*args)
+dpgettext('domain', 'ctx')
+dpgettext('domain', 'ctx', 'hello')
+dnpgettext('domain', 'ctx', 'one', 'many', n)
+""",
+            [
+                (5, 'hello', [], 'ctx'),
+                (6, ('one', 'many'), [], 'ctx'),
+            ],
+        ),
+        (
+            'javascript',
+            b"""\
+dpgettext('domain');
+dnpgettext('domain');
+dpgettext('domain', 'ctx');
+dpgettext('domain', 'ctx', 'hello');
+""",
+            [
+                (4, 'hello', [], 'ctx'),
+            ],
+        ),
+    ],
+)
+def test_extract_context_keyword_with_too_few_arguments(method, source, expected):
+    """Context-aware keywords with fewer arguments than the context index are skipped."""
+    messages = list(extract.extract(method, BytesIO(source), extract.DEFAULT_KEYWORDS, [], {}))
+    assert messages == expected
+
+
+def test_extract_custom_context_after_message_with_too_few_arguments(capsys):
+    """A trailing context index out of bounds skips the call without warning or crashing."""
+    source = b"""\
+tr('only_one')
+tr('')
+tr('', 'ctx')
+tr('hello', 'ctx')
+"""
+    messages = list(extract.extract('python', BytesIO(source), {'tr': (1, (2, 'c'))}, [], {}))
+    assert messages == [(4, 'hello', [], 'ctx')]
+    err = capsys.readouterr().err
+    assert ':3: warning: Empty msgid.' in err
+    assert ':2: warning: Empty msgid.' not in err
+
+
+def test_extract_keyword_spec_without_message_indices():
+    """Keyword specs with only context or arity entries do not crash extraction."""
+    keywords = {
+        'polymorphic': {None: (1,), 2: (2,), 3: ((3, 'c'),)},
+        'arity_only': {2: ()},
+    }
+    source = b"""\
+polymorphic('a', 'b', 'c')
+arity_only('x', 'y')
+"""
+    messages = list(extract.extract('python', BytesIO(source), keywords, [], {}))
+    assert messages == [(1, 'a', [], None)]
+
+
+def test_extract_multiple_context_indices_in_spec(capsys):
+    """Empty-msgid checks inspect the extracted message rather than assuming spec[1] is an int."""
+    source = b"""\
+tr('c1', 'c2', 'hello')
+tr('c1', 'c2', '')
+"""
+    keywords = {'tr': ((1, 'c'), (2, 'c'), 3)}
+    messages = list(extract.extract('python', BytesIO(source), keywords, [], {}))
+    assert messages == [(1, 'hello', [], 'c2')]
+    assert ':2: warning: Empty msgid.' in capsys.readouterr().err
