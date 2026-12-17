@@ -605,7 +605,7 @@ def test_read_po_negative_msgstr_index(idx):
         'msgstr[0] "manzana"\n'
         f'msgstr[{idx}] "manzanas"\n'
     )
-    with pytest.raises(pofile.PoFileError):
+    with pytest.raises(pofile.PoFileError, match="negative translation index"):
         pofile.read_po(buf, locale='en', abort_invalid=True)
 
     buf.seek(0)
