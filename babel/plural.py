@@ -11,6 +11,7 @@ CLDR Plural support.  See UTS #35.
 from __future__ import annotations
 
 import decimal
+import math
 import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Callable, Literal
@@ -200,6 +201,12 @@ def to_javascript(rule: Mapping[str, str] | Iterable[tuple[str, str]] | PluralRu
     return ''.join(result)
 
 
+def _is_nonfinite(number: float | decimal.Decimal) -> bool:
+    if isinstance(number, decimal.Decimal):
+        return not number.is_finite()
+    return isinstance(number, float) and not math.isfinite(number)
+
+
 def to_python(
     rule: Mapping[str, str] | Iterable[tuple[str, str]] | PluralRule,
 ) -> Callable[[float | decimal.Decimal], str]:
@@ -226,10 +233,12 @@ def to_python(
         'WITHIN': within_range_list,
         'MOD': cldr_modulo,
         'extract_operands': extract_operands,
+        'is_nonfinite': _is_nonfinite,
     }
     to_python_func = _PythonCompiler().compile
     result = [
         'def evaluate(n):',
+        f' if is_nonfinite(n): return {_fallback_tag!r}',
         ' n, i, v, w, f, t, c, e = extract_operands(n)',
     ]
     for tag, ast in PluralRule.parse(rule).abstract:
