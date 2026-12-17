@@ -102,7 +102,7 @@ def parse_encoding(fp: IO[bytes]) -> str | None:
         fp.seek(pos)
 
 
-PYTHON_FUTURE_IMPORT_re = re.compile(r'from\s+__future__\s+import\s+\(*([^#\n]+)\)*')
+PYTHON_FUTURE_IMPORT_re = re.compile(r'from\s+__future__\s+import\s+\(*(.+)\)*')
 
 
 def parse_future_flags(fp: IO[bytes], encoding: str = 'latin-1') -> int:
@@ -119,6 +119,10 @@ def parse_future_flags(fp: IO[bytes], encoding: str = 'latin-1') -> int:
 
         # Fix up the source to be (hopefully) parsable by regexpen.
         # This will likely do untoward things if the source code itself is broken.
+
+        # Drop comments before joining lines so commas in comments cannot
+        # consume the next feature in a parenthesized import.
+        body = re.sub(r'#[^\r\n]*', '', body)
 
         # (1) Fix `import (\n...` to be `import (...`.
         body = re.sub(r'import\s*\([\r\n]+', 'import (', body)
