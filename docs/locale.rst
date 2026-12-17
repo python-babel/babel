@@ -25,7 +25,7 @@ The ``Locale`` Class
 You normally access such locale data through the
 :class:`~babel.core.Locale` class provided by Babel:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel import Locale
     >>> locale = Locale('en', 'US')
@@ -45,7 +45,7 @@ To accept locale identifier strings with different casing, use
 :meth:`Locale.parse <babel.core.Locale.parse>`, which normalizes the language,
 territory, script, and variant codes:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> Locale.parse('EN_us')
     Locale('en', territory='US')
@@ -74,7 +74,7 @@ tag is not fully descriptive.  For instance people commonly refer to
 covers.  Babel's locale identifier parser in that case will attempt to
 resolve the most likely subtag to end up with the intended locale:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> from babel import Locale
     >>> Locale.parse('zh_TW')
@@ -84,7 +84,7 @@ This can also be used to find the most appropriate locale for a territory.
 In that case the territory code needs to be prefixed with ``und`` (unknown
 language identifier):
 
-.. code-block:: pycon
+.. doctest::
 
     >>> Locale.parse('und_AZ')
     Locale('az', territory='AZ', script='Latn')
@@ -106,7 +106,7 @@ canonical display name, the name of the language and other things.  Since
 the locales cross-reference each other you can ask for locale names in any
 language supported by the CLDR:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> l = Locale.parse('de_DE')
     >>> l.get_display_name('en_US')
@@ -118,7 +118,7 @@ Display names include all the information to uniquely identify a locale
 (language, territory, script and variant) which is often not what you
 want.  You can also ask for the information in parts:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> l.get_language_name('de_DE')
     'Deutsch'
@@ -141,7 +141,7 @@ These display names are of course used for date formatting, but can also be
 used, for example, to show a list of months to the user in their preferred
 language:
 
-.. code-block:: pycon
+.. doctest::
 
     >>> locale = Locale('es')
     >>> month_names = locale.months['format']['wide'].items()

@@ -27,6 +27,7 @@ sys.path.append(os.path.abspath('_themes'))
 # Add any Sphinx extension module names here, as strings. They can be extensions
 # coming with Sphinx (named 'sphinx.ext.*') or your custom ones.
 extensions = ['sphinx.ext.autodoc',
+              'sphinx.ext.doctest',
               'sphinx.ext.intersphinx',
               'sphinx.ext.extlinks']
 
@@ -250,6 +251,9 @@ texinfo_documents = [
 
 # How to display URL addresses: 'footnote', 'no', or 'inline'.
 #texinfo_show_urls = 'footnote'
+
+# Only test explicit `.. doctest::` blocks; docstrings are already tested by pytest.
+doctest_test_doctest_blocks = ''
 
 intersphinx_mapping = {
     'python': ('https://docs.python.org/3/', None),
