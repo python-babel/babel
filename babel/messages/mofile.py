@@ -42,17 +42,25 @@ def read_mo(fileobj: SupportsRead[bytes]) -> Catalog:
     buflen = len(buf)
     unpack = struct.unpack
 
-    # Parse the .mo file header, which consists of 5 little endian 32
-    # bit words.
+    if buflen < 4:
+        raise OSError(0, 'File is corrupt', filename)
     magic = unpack('<I', buf[:4])[0]  # Are we big endian or little endian?
     if magic == LE_MAGIC:
-        version, msgcount, origidx, transidx = unpack('<4I', buf[4:20])
-        ii = '<II'
+        endian = '<'
     elif magic == BE_MAGIC:
-        version, msgcount, origidx, transidx = unpack('>4I', buf[4:20])
-        ii = '>II'
+        endian = '>'
     else:
         raise OSError(0, 'Bad magic number', filename)
+
+    # The MO header has seven 32-bit words. We don't use the hash table.
+    if buflen < 28:
+        raise OSError(0, 'File is corrupt', filename)
+    version, msgcount, origidx, transidx = unpack(endian + '4I', buf[4:20])
+
+    # Each table has one (length, offset) pair per message.
+    if origidx + msgcount * 8 > buflen or transidx + msgcount * 8 > buflen:
+        raise OSError(0, 'File is corrupt', filename)
+    ii = endian + 'II'
 
     # Now put all messages from the .mo file buffer into the catalog
     # dictionary
