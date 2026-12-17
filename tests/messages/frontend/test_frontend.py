@@ -133,6 +133,33 @@ def test_parse_mapping(data: str, parser, preprocess, is_toml):
     assert options_map['**/custom/*.*'] == {}
 
 
+@pytest.mark.parametrize("option", ["keywords", "add_comments"])
+@pytest.mark.parametrize("value", ["false", "0", "{}"])
+def test_parse_toml_mapping_rejects_invalid_option_type(option, value):
+    mapping = f"""
+[[mappings]]
+method = "python"
+pattern = "**.py"
+{option} = {value}
+"""
+    message = rf"mappings\[0\]: '{option}' must be a string or list"
+    with pytest.raises(frontend.ConfigurationError, match=message):
+        frontend._parse_mappings_from_toml(BytesIO(mapping.encode()))
+
+
+@pytest.mark.parametrize("value", ['""', "[]"])
+def test_parse_toml_mapping_accepts_empty_options(value):
+    mapping = f"""
+[[mappings]]
+method = "python"
+pattern = "**.py"
+keywords = {value}
+add_comments = {value}
+"""
+    _, options = frontend._parse_mappings_from_toml(BytesIO(mapping.encode()))
+    assert options["**.py"] == {}
+
+
 def test_parse_keywords():
     kw = frontend.parse_keywords(['_', 'dgettext:2', 'dngettext:2,3', 'pgettext:1c,2'])
     assert kw == {
