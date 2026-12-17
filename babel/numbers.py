@@ -1091,6 +1091,27 @@ SPACE_CHARS = {
 SPACE_CHARS_RE = re.compile('|'.join(SPACE_CHARS))
 
 
+def _normalize_group_spaces(string: str, group_symbol: str) -> str:
+    """
+    Replace every kind of space in `string` with `group_symbol`.
+
+    Only spaces with non-whitespace on both sides are replaced: leading
+    and trailing whitespace (spaces, tabs, and the like) is outer
+    padding, not a grouping separator, and keeps its previous meaning
+    (for example, it does not trigger the strict grouping check in
+    `parse_decimal`). The original padding is preserved as-is.
+    """
+    core = string.strip()
+    if not core:
+        return string
+    start = len(string) - len(string.lstrip())
+    return (
+        string[:start]
+        + SPACE_CHARS_RE.sub(group_symbol, core)
+        + string[start + len(core):]
+    )
+
+
 def parse_number(
     string: str,
     locale: Locale | str | None = None,
@@ -1121,16 +1142,11 @@ def parse_number(
     """
     group_symbol = get_group_symbol(locale, numbering_system=numbering_system)
 
-    if (
-        # if the grouping symbol is a kind of space,
-        group_symbol in SPACE_CHARS
-        # and the string to be parsed does not contain it,
-        and group_symbol not in string
-        # but it does contain any other kind of space instead,
-        and SPACE_CHARS_RE.search(string)
-    ):
-        # ... it's reasonable to assume it is taking the place of the grouping symbol.
-        string = SPACE_CHARS_RE.sub(group_symbol, string)
+    if group_symbol in SPACE_CHARS and SPACE_CHARS_RE.search(string):
+        # If the grouping symbol is a kind of space, treat every kind of
+        # space in the string as the grouping symbol, even when the string
+        # mixes the locale's own space with other spaces.
+        string = _normalize_group_spaces(string, group_symbol)
 
     try:
         return int(string.replace(group_symbol, ''))
@@ -1190,14 +1206,13 @@ def parse_decimal(
     group_symbol = get_group_symbol(locale, numbering_system=numbering_system)
     decimal_symbol = get_decimal_symbol(locale, numbering_system=numbering_system)
 
-    if not strict and (
-        group_symbol in SPACE_CHARS  # if the grouping symbol is a kind of space,
-        and group_symbol not in string  # and the string to be parsed does not contain it,
-        # but it does contain any other kind of space instead,
-        and SPACE_CHARS_RE.search(string)
-    ):
-        # ... it's reasonable to assume it is taking the place of the grouping symbol.
-        string = SPACE_CHARS_RE.sub(group_symbol, string)
+    if group_symbol in SPACE_CHARS and SPACE_CHARS_RE.search(string):
+        # If the grouping symbol is a kind of space, treat every kind of
+        # space in the string as the grouping symbol, even when the string
+        # mixes the locale's own space with other spaces. In strict mode the
+        # properly-formatted comparison below still validates the grouping
+        # positions; only the identity of the space character is forgiven.
+        string = _normalize_group_spaces(string, group_symbol)
 
     try:
         parsed = decimal.Decimal(string.replace(group_symbol, '').replace(decimal_symbol, '.'))
