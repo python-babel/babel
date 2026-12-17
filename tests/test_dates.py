@@ -1340,3 +1340,11 @@ def test_issue_1192_fmt(timezone_getter):
     assert dates.format_datetime(dt, "YYYY-MM-dd H:mm z", locale="en_GB") == "2025-03-04 3:53 GMT-10"
     assert dates.format_datetime(dt, "YYYY-MM-dd H:mm zz", locale="en_US") == "2025-03-04 3:53 HST"
     assert dates.format_datetime(dt, "YYYY-MM-dd H:mm zz", locale="en_GB") == "2025-03-04 3:53 GMT-10"
+
+
+def test_interval_pattern_preserves_literal_apostrophes():
+    parts = dates.split_interval_pattern("HH''mm – HH''mm")
+    assert [dates.format_time(time(12, 30), part, locale='en') for part in parts] == [
+        "12'30 – ",
+        "12'30",
+    ]
