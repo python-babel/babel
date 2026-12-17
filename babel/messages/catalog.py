@@ -918,6 +918,9 @@ class Catalog:
         key = self._key_for(id, context)
         if key in self._messages:
             del self._messages[key]
+            # Older serialized catalogs may not have conflict tracking.
+            if hasattr(self, '_conflicts'):
+                self._conflicts.pop(key, None)
 
     def update(
         self,
