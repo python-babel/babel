@@ -65,6 +65,18 @@ def test_parse_likely_subtags():
     assert locale.script is None
 
 
+@pytest.mark.parametrize(
+    ('identifier', 'expected'),
+    [
+        ('zh_TW@Calendar', 'zh_Hant_TW@Calendar'),
+        ('zh_SG@Calendar', 'zh_Hans_SG@Calendar'),
+        ('und_AT@Calendar', 'de_AT@Calendar'),
+    ],
+)
+def test_parse_likely_subtags_preserves_modifier(identifier, expected):
+    assert str(Locale.parse(identifier)) == expected
+
+
 def test_get_display_name():
     zh_CN = Locale('zh', 'CN', script='Hans')
     assert zh_CN.get_display_name('en') == 'Chinese (Simplified, China)'
