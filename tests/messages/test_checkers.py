@@ -344,6 +344,11 @@ msgstr[4] ""
         (('foo %s', 'bar %d'), ('foo %s', 'bar %d', 'baz')),
         (('foo %s', 'bar %d'), ('foo %s', 'bar %d', 'baz %d', 'qux')),
         (('foo', 'bar %s'), ('foo')),
+        # Named placeholders not present in either msgid are still errors,
+        # whichever plural form uses them.
+        (('%(name)s one', '%(num)d many'), ('%(other)s',)),
+        (('%(name)s one', '%(num)d many'), ('%(name)s', '%(other)s')),
+        (('%(name)s one', '%(num)d many'), ('%(num)s',)),
     ],
 )
 def test_python_format_invalid(msgid, msgstr):
@@ -363,6 +368,15 @@ def test_python_format_invalid(msgid, msgstr):
         (('foo', 'bar %s'), ('', '')),
         (('foo', 'bar %s'), ('foo', '')),
         (('foo %s', 'bar %d'), ('foo %s', '')),
+        # Named placeholders may come from either msgid in any plural
+        # form: nplurals=1 languages have a single translation, and
+        # nplurals>2 languages have more translations than msgids.
+        (('one file', '%(num)d files'), ('%(num)d files',)),
+        (('%(name)s one file', '%(num)d files'), ('%(num)d files',)),
+        (
+            ('%(name)s has one file', '%(num)d files'),
+            ('%(name)s one', '%(name)s has %(num)d', '%(num)d'),
+        ),
     ],
 )
 def test_python_format_valid(msgid, msgstr):
