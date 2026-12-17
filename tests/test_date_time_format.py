@@ -18,6 +18,21 @@ def test_quarter_format():
     assert fmt['QQQQQ'] == '4'
 
 
+def test_extended_year_is_not_truncated():
+    # UTS #35: "For 'u', all field lengths specify a minimum number of digits;
+    # there is no special interpretation for 'uu'."
+    fmt = DateTimeFormat(date(2006, 6, 8), locale='en_US')
+    assert fmt['yy'] == '06'
+    assert fmt['YY'] == '06'
+    assert fmt['u'] == '2006'
+    assert fmt['uu'] == '2006'
+    assert fmt['uuu'] == '2006'
+    fmt = DateTimeFormat(date(5, 6, 8), locale='en_US')
+    assert fmt['u'] == '5'
+    assert fmt['uu'] == '05'
+    assert fmt['uuuu'] == '0005'
+
+
 def test_month_context():
     d = date(2006, 2, 8)
     assert DateTimeFormat(d, locale='mt_MT')['MMMMM'] == 'F'  # narrow format
