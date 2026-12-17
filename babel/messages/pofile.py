@@ -199,7 +199,9 @@ class PoFileParser:
                     self._invalid_pofile(
                         "",
                         self.offset,
-                        "msg has more translations than num_plurals of catalog",
+                        "msg has a negative translation index"
+                        if idx < 0
+                        else "msg has more translations than num_plurals of catalog",
                     )
                     continue
                 string[idx] = translation.denormalize()
