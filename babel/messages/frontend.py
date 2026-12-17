@@ -820,7 +820,7 @@ class UpdateCatalog(CommandMixin):
          "name of the output file (default "
          "'<output_dir>/<locale>/LC_MESSAGES/<domain>.po')"),
         ('omit-header', None,
-         "do not include msgid "" entry in header"),
+         'do not include msgid "" entry in header'),
         ('locale=', 'l',
          'locale of the catalog to compile'),
         ('width=', 'w',
