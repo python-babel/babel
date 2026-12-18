@@ -421,6 +421,22 @@ def test_format_currency_long_display_name_without_quantization():
             == '1,999 dollar des États-Unis')
 
 
+def test_format_currency_long_display_name_preserves_displayed_trailing_zero():
+    opts = {'locale': 'hr', 'format_type': 'name'}
+    assert numbers.format_currency(decimal.Decimal('1.099'), 'USD', **opts) == '1,10 američkih dolara'
+    assert numbers.format_currency(decimal.Decimal('1.10'), 'USD', **opts) == '1,10 američkih dolara'
+    assert (
+        numbers.format_currency(
+            decimal.Decimal('1.099'),
+            'USD',
+            format='0.0#',
+            currency_digits=False,
+            **opts,
+        )
+        == '1,1 američki dolar'
+    )
+
+
 def test_format_currency_long_display_name_all():
     for locale_code in localedata.locale_identifiers():
         assert numbers.format_currency(

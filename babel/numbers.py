@@ -888,16 +888,18 @@ def _format_currency_long_name(
     ):
         value = abs(decimal.Decimal(str(number)))
         if value.is_finite():
-            frac_digits = (
-                get_currency_precision(currency) if currency_digits else pattern.frac_prec[1]
+            min_frac, max_frac = (
+                (get_currency_precision(currency),) * 2
+                if currency_digits
+                else pattern.frac_prec
             )
-            rounded = value.quantize(get_decimal_quantum(frac_digits))
+            rounded = value.quantize(get_decimal_quantum(max_frac))
             if rounded != value:
-                number_n = (
-                    int(rounded)
-                    if rounded == rounded.to_integral_value()
-                    else rounded.normalize()
-                )
+                if rounded == rounded.to_integral_value():
+                    number_n = int(rounded)
+                else:
+                    displayed_frac = max(min_frac, get_decimal_precision(rounded))
+                    number_n = rounded.quantize(get_decimal_quantum(displayed_frac))
 
     # Step 3.
     unit_pattern = get_currency_unit_pattern(currency, count=number_n, locale=locale)
