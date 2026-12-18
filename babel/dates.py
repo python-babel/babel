@@ -1486,7 +1486,10 @@ def parse_time(
         fmt = get_time_format(format=format, locale=locale)
     else:
         fmt = parse_pattern(format)
-    format_str = fmt.pattern.lower()
+    # Quoted literals can contain field letters, e.g. the s in 'start'.
+    format_str = ''.join(
+        value[0].lower() for kind, value in tokenize_pattern(fmt.pattern) if kind == 'field'
+    )
     hour_idx = format_str.find('h')
     if hour_idx < 0:
         hour_idx = format_str.index('k')
