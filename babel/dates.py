@@ -931,11 +931,13 @@ def format_time(
     :param locale: a `Locale` object or a locale identifier. Defaults to the system time locale.
     """
 
-    # get reference date for if we need to find the right timezone variant
-    # in the pattern
-    ref_date = time.date() if isinstance(time, datetime.datetime) else None
-
-    time = _get_time(time, tzinfo)
+    if isinstance(time, datetime.time):
+        ref_date = None
+        time = _get_time(time, tzinfo)
+    else:
+        localized = _ensure_datetime_tzinfo(_get_datetime(time), tzinfo)
+        ref_date = localized.date()
+        time = localized.timetz()
 
     locale = Locale.parse(locale or LC_TIME)
     if format in ('full', 'long', 'medium', 'short'):
