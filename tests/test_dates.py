@@ -811,6 +811,25 @@ def test_parse_time_custom_format():
     assert dates.parse_time('00:30:15', format='ss:mm:HH') == time(15, 30)
 
 
+@pytest.mark.parametrize(
+    ('format', 'expected'),
+    [
+        ('HHmm', time(15, 30)),
+        ('mmHH', time(0, 5)),
+        ('HHmmss', time(15, 30, 45)),
+        ('ssmmHH', time(15, 30, 45)),
+    ],
+)
+def test_parse_time_compact_format(format, expected):
+    formatted = dates.format_time(expected, format, locale='en_US')
+    assert dates.parse_time(formatted, format=format) == expected
+
+
+def test_parse_time_compact_format_out_of_range():
+    with pytest.raises(dates.ParseError):
+        dates.parse_time('153060', format='HHmmss')
+
+
 @pytest.mark.parametrize('case', ['', 'a', 'aaa'])
 @pytest.mark.parametrize('func', [dates.parse_date, dates.parse_time])
 def test_parse_errors(case, func):
