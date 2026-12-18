@@ -10,6 +10,9 @@ from babel.units import _DEPRECATED_UNIT_IDS, format_unit, get_unit_name
     ('value', 'pattern', 'locale', 'expected'),
     [
         (1.04, '#', 'en', '1 meter'),
+        (1, '@@', 'en', '1.0 meters'),
+        (1.04, '@', 'en', '1 meter'),
+        (2.04, '@', 'cs', '2 metry'),
         (0.96, '#', 'en', '1 meter'),
         (Decimal('-1.04'), '0.#', 'en', '-1 meter'),
         (1, '0.0#', 'en', '1.0 meters'),

@@ -109,12 +109,16 @@ def _plural_value(
     pattern: NumberPattern,
 ) -> float | decimal.Decimal:
     """Apply the visible fraction precision of an ordinary decimal pattern."""
-    if pattern.exp_prec or '@' in pattern.pattern:
+    if pattern.exp_prec:
         return value
 
     number = decimal.Decimal(str(value))
     if not number.is_finite():
         return value
+
+    if '@' in pattern.pattern:
+        scaled = abs(number.scaleb(pattern.scale)).normalize()
+        return decimal.Decimal(pattern._format_significant(scaled, *pattern.int_prec))
 
     minimum, maximum = pattern.frac_prec
     rounded = abs(number.scaleb(pattern.scale)).quantize(get_decimal_quantum(maximum))
@@ -153,7 +157,7 @@ def format_unit(
     '1٬234٫5 كيلوغرام'
 
     Number formats may be overridden with the ``format`` parameter.
-    For decimal patterns, plural forms follow the rounded value.
+    For decimal and significant-digit patterns, plural forms follow the rounded value.
 
     >>> format_unit(1.04, 'length-meter', format='0', locale='en')
     '1 meter'
