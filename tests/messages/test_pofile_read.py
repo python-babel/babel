@@ -129,6 +129,48 @@ def test_not_fuzzy_header():
     assert not list(catalog)[0].fuzzy
 
 
+@pytest.mark.parametrize(
+    ('factory', 'data'),
+    [
+        (StringIO, 'msgid "foo"\nmsgstr "bar"\n'),
+        (BytesIO, b'msgid "foo"\nmsgstr "bar"\n'),
+        (StringIO, ''),
+        (StringIO, '#~ msgid "old"\n#~ msgstr "alt"\n'),
+    ],
+)
+def test_no_header_not_fuzzy(factory, data):
+    catalog = pofile.read_po(factory(data))
+    assert not catalog.fuzzy
+    assert not list(catalog)[0].fuzzy
+
+
+def test_no_header_with_fuzzy_message_not_fuzzy_catalog():
+    buf = StringIO('''
+#, fuzzy
+msgid "foo"
+msgstr "bar"
+
+msgid "baz"
+msgstr "qux"
+''')
+    catalog = pofile.read_po(buf)
+    assert not catalog.fuzzy
+    assert not list(catalog)[0].fuzzy
+    assert catalog['foo'].fuzzy
+    assert not catalog['baz'].fuzzy
+
+
+def test_omit_header_roundtrip_not_fuzzy():
+    original = Catalog(locale='de')
+    original.add('hello', 'Hallo')
+    buf = BytesIO()
+    pofile.write_po(buf, original, omit_header=True)
+    buf.seek(0)
+    catalog = pofile.read_po(buf, locale='de')
+    assert not catalog.fuzzy
+    assert catalog['hello'].string == 'Hallo'
+
+
 def test_header_entry():
     buf = StringIO(r'''
 # SOME DESCRIPTIVE TITLE.
