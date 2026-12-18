@@ -203,3 +203,63 @@ def test_catalog_merge_files():
     t1.merge(t2)
     assert t1.files == ['pro.mo']
     assert set(t1._catalog.keys()) == {'', 'foo', 'bar'}
+
+
+def _plural_translations(rule, messages):
+    catalog = Catalog(locale='fr', fuzzy=False)
+    catalog.mime_headers = [('Plural-Forms', rule)]
+    for singular, context, forms in messages:
+        catalog.add((singular, singular + 's'), forms, context=context)
+    fp = io.BytesIO()
+    write_mo(fp, catalog)
+    fp.seek(0)
+    return support.Translations(fp)
+
+
+@pytest.mark.parametrize('overlap', [False, True])
+def test_merge_preserves_plural_rules_per_message(overlap):
+    # Two versions of the same locale can assign different indexes to n=2.
+    legacy = _plural_translations(
+        'nplurals=2; plural=(n > 1);',
+        [('ticket', None, ('billet', 'billets'))],
+    )
+    messages = [
+        ('ticket', 'desk', ('ticket', 'million de tickets', 'tickets du guichet')),
+        ('alert', None, ('alerte', 'million d’alertes', 'alertes')),
+    ]
+    if overlap:
+        messages.append(('ticket', None, ('old', 'old million', 'old plural')))
+    current = _plural_translations(
+        'nplurals=3; plural=(n <= 1 ? 0 : n % 1000000 == 0 ? 1 : 2);',
+        messages,
+    )
+
+    current.merge(legacy)
+    assert current.ngettext(msgid1='ticket', msgid2='tickets', n=2) == 'billets'
+    assert current.ungettext('ticket', 'tickets', 2) == 'billets'
+    assert current.npgettext('desk', 'ticket', 'tickets', 2) == 'tickets du guichet'
+    assert current.ngettext('alert', 'alerts', 2) == 'alertes'
+    assert current.ngettext('alert', 'alerts', 1000000) == 'million d’alertes'
+
+    # Merging an already merged catalog must preserve both rules.
+    combined = support.Translations().merge(current)
+    assert combined.ngettext('ticket', 'tickets', 2) == 'billets'
+    assert combined.ngettext('alert', 'alerts', 2) == 'alertes'
+    assert combined.npgettext('desk', 'ticket', 'tickets', 2) == 'tickets du guichet'
+
+
+def test_add_uses_source_plural_rule_for_context_and_singular_lookups():
+    # The form for n=1 need not be at index zero.
+    source = _plural_translations(
+        'nplurals=2; plural=(n == 1);',
+        [
+            ('ticket', None, ('billets', 'billet')),
+            ('ticket', 'desk', ('tickets du guichet', 'ticket du guichet')),
+        ],
+    )
+    combined = support.Translations().add(source)
+    assert combined.gettext(message='ticket') == source.gettext('ticket')
+    assert combined.ugettext('ticket') == source.ugettext('ticket')
+    assert combined.pgettext('desk', 'ticket') == 'ticket du guichet'
+    assert combined.npgettext('desk', 'ticket', 'tickets', 2) == 'tickets du guichet'
+    assert combined.unpgettext('desk', 'ticket', 'tickets', 2) == 'tickets du guichet'
