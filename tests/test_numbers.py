@@ -402,6 +402,25 @@ def test_format_currency_long_display_name():
             == '100,00 de dolari americani')
 
 
+@pytest.mark.parametrize(('number', 'currency', 'locale', 'expected'), [
+    (99.999, 'USD', 'ro', '100,00 de dolari americani'),
+    (0.999, 'USD', 'ro', '1,00 dolar american'),
+    (1.999, 'USD', 'fr', '2,00 dollars des États-Unis'),
+    (0.999, 'USD', 'en_US', '1.00 US dollar'),
+    (0.6, 'ISK', 'en', '1 Icelandic króna'),
+])
+def test_format_currency_long_display_name_uses_rounded_number(number, currency, locale, expected):
+    # The plural form must match the number that is displayed, i.e. the same
+    # as if the rounded number had been passed in.
+    assert numbers.format_currency(number, currency, locale=locale, format_type='name') == expected
+
+
+def test_format_currency_long_display_name_without_quantization():
+    assert (numbers.format_currency(1.999, 'USD', locale='fr', format_type='name',
+                                    decimal_quantization=False)
+            == '1,999 dollar des États-Unis')
+
+
 def test_format_currency_long_display_name_all():
     for locale_code in localedata.locale_identifiers():
         assert numbers.format_currency(

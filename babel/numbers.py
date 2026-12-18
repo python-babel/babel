@@ -873,6 +873,32 @@ def _format_currency_long_name(
     # Correct number to numeric type, important for looking up plural rules:
     number_n = float(number) if isinstance(number, str) else number
 
+    if not format:
+        format = locale.decimal_formats[None]
+
+    pattern = parse_pattern(format)
+
+    # The plural form is that of the displayed number, so if rounding
+    # changes the value, look up the plural form of the rounded value.
+    if (
+        decimal_quantization
+        and not pattern.exp_prec
+        and not pattern.scale
+        and '@' not in pattern.pattern
+    ):
+        value = abs(decimal.Decimal(str(number)))
+        if value.is_finite():
+            frac_digits = (
+                get_currency_precision(currency) if currency_digits else pattern.frac_prec[1]
+            )
+            rounded = value.quantize(get_decimal_quantum(frac_digits))
+            if rounded != value:
+                number_n = (
+                    int(rounded)
+                    if rounded == rounded.to_integral_value()
+                    else rounded.normalize()
+                )
+
     # Step 3.
     unit_pattern = get_currency_unit_pattern(currency, count=number_n, locale=locale)
 
@@ -880,11 +906,6 @@ def _format_currency_long_name(
     display_name = get_currency_name(currency, count=number_n, locale=locale)
 
     # Step 5.
-    if not format:
-        format = locale.decimal_formats[None]
-
-    pattern = parse_pattern(format)
-
     number_part = pattern.apply(
         number,
         locale,
