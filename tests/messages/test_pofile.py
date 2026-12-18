@@ -265,3 +265,22 @@ def test_issue_1134(case: str, abort_invalid: bool):
         output = pofile.read_po(buf)
         assert len(output) == 1
         assert output["foo"].string in ((''), ('', ''))
+
+
+@pytest.mark.parametrize("index", [-1, -3])
+@pytest.mark.parametrize("abort_invalid", [False, True])
+def test_negative_plural_index(index, abort_invalid, capsys):
+    buf = StringIO(
+        'msgid "apple"\n'
+        'msgid_plural "apples"\n'
+        'msgstr[0] "x"\n'
+        f'msgstr[{index}] "y"\n',
+    )
+
+    if abort_invalid:
+        with pytest.raises(pofile.PoFileError, match="negative plural index"):
+            pofile.read_po(buf, abort_invalid=True)
+    else:
+        catalog = pofile.read_po(buf)
+        assert catalog["apple"].string == ("x", "")
+        assert "negative plural index" in capsys.readouterr().out
