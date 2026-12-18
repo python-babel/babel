@@ -16,6 +16,11 @@ def en_us_format(timezone_getter) -> support.Format:
     return support.Format('en_US', tzinfo=timezone_getter('US/Eastern'))
 
 
+def test_format_date_in_timezone(en_us_format):
+    when = datetime.datetime(2007, 4, 1, 1, 30)
+    assert en_us_format.date(when) == 'Mar 31, 2007'
+
+
 def test_format_datetime(en_us_format):
     when = datetime.datetime(2007, 4, 1, 15, 30)
     assert en_us_format.datetime(when) == 'Apr 1, 2007, 11:30:00\u202fAM'
