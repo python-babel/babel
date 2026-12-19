@@ -150,6 +150,8 @@ class _NormalizedString(list):
     def denormalize(self) -> str:
         if not self:
             return ""
+        if len(self) == 1:
+            return unescape(self[0])
         return ''.join(map(unescape, self))
 
 
