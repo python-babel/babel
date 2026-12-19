@@ -677,6 +677,12 @@ def test_format_currency_keeps_apostrophe_group_separators():
     assert numbers.format_currency(1101234.5, "CHF", locale="de_CH") == "CHF\xa01'101'234.50"
 
 
+@pytest.mark.parametrize(("pattern", "expected"), [("'¤'¤0", "¤¤3"), ("0¤'¤'", "3¤¤")])
+def test_format_currency_unquotes_after_expanding_currency_signs(pattern, expected):
+    result = numbers.format_currency(3, "XXX", pattern, locale="en", currency_digits=False)
+    assert result == expected
+
+
 def test_format_currency_with_none_locale_with_default(monkeypatch):
     """Test that the default locale is used when locale is None."""
     monkeypatch.setattr(numbers, "LC_MONETARY", "fi_FI")
