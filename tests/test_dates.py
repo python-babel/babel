@@ -686,9 +686,26 @@ def test_format_skeleton(timezone_getter):
     assert (dates.format_skeleton('EHm', dt, locale='en') == 'Sun 15:30')
     assert (dates.format_skeleton('EHm', dt, tzinfo=timezone_getter('Asia/Bangkok'), locale='th') == 'อาทิตย์ 22:30 น.')
 
-    # fuzzy=True with no close match should raise KeyError with the original skeleton, not None
-    with pytest.raises(KeyError, match='G'):
-        dates.format_skeleton('G', datetime(2012, 1, 1, 14, 30, 59), locale='cs_CZ', fuzzy=True)
+    with pytest.raises(KeyError) as exc_info:
+        dates.format_skeleton('GH', dt, locale='fi_FI')
+    assert exc_info.value.args == ('GH',)
+
+
+@pytest.mark.parametrize(('skeleton', 'expected'), [
+    ('G', 'n. l.'),
+    ('GG', 'n. l.'),
+    ('GGG', 'n. l.'),
+    ('GGGG', 'našeho letopočtu'),
+    ('GGGGG', 'n.l.'),
+])
+def test_format_skeleton_era(skeleton, expected):
+    dt = datetime(2012, 1, 1, 14, 30, 59)
+
+    assert dates.format_skeleton(skeleton, dt, locale='cs_CZ') == expected
+
+    with pytest.raises(KeyError) as exc_info:
+        dates.format_skeleton(skeleton, dt, fuzzy=False, locale='cs_CZ')
+    assert exc_info.value.args == (skeleton,)
 
 
 @pytest.mark.parametrize(('skeleton', 'expected'), [

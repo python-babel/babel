@@ -982,13 +982,19 @@ def format_skeleton(
                  time in UTC is used
     :param tzinfo: the time-zone to apply to the time for display
     :param fuzzy: If the skeleton is not found, allow choosing a skeleton that's
-                  close enough to it. If there is no close match, a `KeyError`
-                  with the requested skeleton is thrown.
+                  close enough to it. An era-only skeleton can be formatted
+                  directly when no skeleton matches. Other unmatched skeletons
+                  raise a `KeyError` with the requested skeleton.
     :param locale: a `Locale` object or a locale identifier. Defaults to the system time locale.
     """
     locale = Locale.parse(locale or LC_TIME)
     if fuzzy and skeleton not in locale.datetime_skeletons:
-        skeleton = match_skeleton(skeleton, locale.datetime_skeletons) or skeleton
+        matching_skeleton = match_skeleton(skeleton, locale.datetime_skeletons)
+        if matching_skeleton is not None:
+            skeleton = matching_skeleton
+        elif skeleton in ('G', 'GG', 'GGG', 'GGGG', 'GGGGG'):
+            # A standalone era needs no locale-specific ordering or punctuation.
+            return format_datetime(datetime, skeleton, tzinfo, locale)
     format = locale.datetime_skeletons[skeleton]
     return format_datetime(datetime, format, tzinfo, locale)
 
