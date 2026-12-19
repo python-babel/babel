@@ -1376,6 +1376,16 @@ def parse_pattern(pattern: NumberPattern | str) -> NumberPattern:
     )
 
 
+def _unquote_literal(text: str) -> str:
+    """Remove single quotes around pattern literal text.
+
+    Doubled single quotes are replaced with a single quote. Applied to the
+    pattern's literal prefix and suffix only, so apostrophes produced by the
+    formatted number itself (e.g. a grouping separator) are left untouched.
+    """
+    return re.sub(r"'([^']*)'", lambda m: m.group(1) or "'", text)
+
+
 class NumberPattern:
     def __init__(
         self,
@@ -1554,24 +1564,26 @@ class NumberPattern:
                 numbering_system=numbering_system,
             )
 
-        retval = ''.join(
+        prefix = self.prefix[is_negative]
+        suffix = self.suffix[is_negative]
+        # Expand currency placeholders before unquoting, so two signs
+        # separated by quotes cannot become a currency-code placeholder.
+        if currency is not None and ('¤' in prefix or '¤' in suffix):
+            for token, replacement in (
+                ('¤¤¤', get_currency_name(currency, value, locale)),
+                ('¤¤', currency.upper()),
+                ('¤', get_currency_symbol(currency, locale)),
+            ):
+                prefix = prefix.replace(token, replacement)
+                suffix = suffix.replace(token, replacement)
+
+        return ''.join(
             (
-                self.prefix[is_negative],
+                _unquote_literal(prefix),
                 number if self.number_pattern != '' else '',
-                self.suffix[is_negative],
+                _unquote_literal(suffix),
             ),
         )
-
-        if '¤' in retval and currency is not None:
-            retval = retval.replace('¤¤¤', get_currency_name(currency, value, locale))
-            retval = retval.replace('¤¤', currency.upper())
-            retval = retval.replace('¤', get_currency_symbol(currency, locale))
-
-        # remove single quotes around text, except for doubled single quotes
-        # which are replaced with a single quote
-        retval = re.sub(r"'([^']*)'", lambda m: m.group(1) or "'", retval)
-
-        return retval
 
     #
     # This is one tricky piece of code.  The idea is to rely as much as possible
