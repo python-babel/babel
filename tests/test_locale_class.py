@@ -70,6 +70,11 @@ def test_get_display_name():
     assert zh_CN.get_display_name('en') == 'Chinese (Simplified, China)'
 
 
+def test_get_display_name_with_modifier():
+    assert Locale('de', modifier='euro').get_display_name('en') == 'German (euro)'
+    assert Locale('de', 'DE', modifier='euro').get_display_name('en') == 'German (Germany, euro)'
+
+
 def test_display_name_property():
     assert Locale('en').display_name == 'English'
     assert Locale('en', 'US').display_name == 'English (United States)'
