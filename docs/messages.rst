@@ -132,7 +132,7 @@ Genshi markup templates and text templates:
 
     [genshi: **/templates/**.txt]
     template_class = genshi.template:TextTemplate
-    encoding = ISO-8819-15
+    encoding = ISO-8859-15
 
     # Extraction from JavaScript files
 
@@ -193,7 +193,7 @@ The same configuration examples shown above can be written in TOML format:
     method = "genshi"
     pattern = "**/templates/**.txt"
     template_class = "genshi.template:TextTemplate"
-    encoding = "ISO-8819-15"
+    encoding = "ISO-8859-15"
 
     # Extraction from JavaScript files
     [[mappings]]
