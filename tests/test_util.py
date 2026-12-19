@@ -106,6 +106,17 @@ from __future__ import (
 )
 ''', _FF.division | __future__.annotations.compiler_flag),
     ('from __future__ import division  # from __future__ import annotations', _FF.division),
+    ('"""# Title"""; from __future__ import annotations', __future__.annotations.compiler_flag),
+    ('example = "from __future__ import annotations  # example"', 0),
+    ('# from __future__ import annotations', 0),
+    ('from __future__ import division  # reason\nvalue = (', _FF.division),
+    ('"""Docs\n# from __future__ import annotations\n"""\nfrom __future__ import division', _FF.division),
+    ('s = """text # from __future__ import annotations\n"""', 0),
+    ('s = f"""{1}\n# from __future__ import annotations\n"""', 0),
+    ('s = """\nfrom __future__ import annotations\n"""', 0),
+    ('x = """unterminated\nfrom __future__ import division  # reason, print_function', _FF.division),
+    ('if True:\n    pass\n  pass\nfrom __future__ import division  # reason', _FF.division),
+    (' )\n\0\nfrom __future__ import division  # reason, print_function', _FF.division),
 ])
 def test_parse_future(source, result):
     fp = BytesIO(source.encode('latin-1'))

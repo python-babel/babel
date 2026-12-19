@@ -15,8 +15,10 @@ import datetime
 import os
 import re
 import textwrap
+import tokenize
 import warnings
 from collections.abc import Generator, Iterable
+from io import StringIO
 from typing import IO, Any, TypeVar
 
 from babel import dates, localtime
@@ -105,6 +107,25 @@ def parse_encoding(fp: IO[bytes]) -> str | None:
 PYTHON_FUTURE_IMPORT_re = re.compile(r'from\s+__future__\s+import\s+\(*(.+)\)*')
 
 
+def _mask_strings_and_comments(body: str) -> str:
+    string_types = {
+        tokenize.STRING,
+        getattr(tokenize, 'FSTRING_MIDDLE', None),
+        getattr(tokenize, 'TSTRING_MIDDLE', None),
+    }
+    if '\0' not in body:
+        tokens = tokenize.generate_tokens(StringIO(body + '\n', newline=None).readline)
+        try:
+            return tokenize.untokenize(
+                token._replace(string="''") if token.type in string_types else token
+                for token in tokens
+                if token.type != tokenize.COMMENT
+            )
+        except (tokenize.TokenError, IndentationError):
+            pass
+    return re.sub(r'#[^\r\n]*', '', body)
+
+
 def parse_future_flags(fp: IO[bytes], encoding: str = 'latin-1') -> int:
     """Parse the compiler flags by :mod:`__future__` from the given Python
     code.
@@ -122,7 +143,8 @@ def parse_future_flags(fp: IO[bytes], encoding: str = 'latin-1') -> int:
 
         # Drop comments before joining lines so commas in comments cannot
         # consume the next feature in a parenthesized import.
-        body = re.sub(r'#[^\r\n]*', '', body)
+        if '__future__' in body:
+            body = _mask_strings_and_comments(body)
 
         # (1) Fix `import (\n...` to be `import (...`.
         body = re.sub(r'import\s*\([\r\n]+', 'import (', body)
