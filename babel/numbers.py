@@ -1564,20 +1564,26 @@ class NumberPattern:
                 numbering_system=numbering_system,
             )
 
-        retval = ''.join(
+        prefix = self.prefix[is_negative]
+        suffix = self.suffix[is_negative]
+        # Expand currency placeholders before unquoting, so two signs
+        # separated by quotes cannot become a currency-code placeholder.
+        if currency is not None and ('¤' in prefix or '¤' in suffix):
+            for token, replacement in (
+                ('¤¤¤', get_currency_name(currency, value, locale)),
+                ('¤¤', currency.upper()),
+                ('¤', get_currency_symbol(currency, locale)),
+            ):
+                prefix = prefix.replace(token, replacement)
+                suffix = suffix.replace(token, replacement)
+
+        return ''.join(
             (
-                _unquote_literal(self.prefix[is_negative]),
+                _unquote_literal(prefix),
                 number if self.number_pattern != '' else '',
-                _unquote_literal(self.suffix[is_negative]),
+                _unquote_literal(suffix),
             ),
         )
-
-        if '¤' in retval and currency is not None:
-            retval = retval.replace('¤¤¤', get_currency_name(currency, value, locale))
-            retval = retval.replace('¤¤', currency.upper())
-            retval = retval.replace('¤', get_currency_symbol(currency, locale))
-
-        return retval
 
     #
     # This is one tricky piece of code.  The idea is to rely as much as possible
