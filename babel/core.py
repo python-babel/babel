@@ -514,7 +514,7 @@ class Locale:
             locale = self
         locale = Locale.parse(locale)
         retval = locale.languages.get(self.language)
-        if retval and (self.territory or self.script or self.variant):
+        if retval and (self.territory or self.script or self.variant or self.modifier):
             details = []
             if self.script:
                 details.append(locale.scripts.get(self.script))
