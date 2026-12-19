@@ -147,7 +147,7 @@ def parse_future_flags(fp: IO[bytes], encoding: str = 'latin-1') -> int:
             body = _mask_strings_and_comments(body)
 
         # (1) Fix `import (\n...` to be `import (...`.
-        body = re.sub(r'import\s*\([\r\n]+', 'import (', body)
+        body = re.sub(r'import\s*\(\s*[\r\n]+', 'import (', body)
         # (2) Join line-ending commas with the next line.
         body = re.sub(r',\s*[\r\n]+', ', ', body)
         # (3) Remove backslash line continuations.

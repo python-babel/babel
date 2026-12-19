@@ -105,6 +105,9 @@ from __future__ import (
     annotations,
 )
 ''', _FF.division | __future__.annotations.compiler_flag),
+    ('from __future__ import (# comment\n    annotations,\n)', __future__.annotations.compiler_flag),
+    ('from __future__ import ( # comment\n    annotations,\n)', __future__.annotations.compiler_flag),
+    ('from __future__ import (\n    # comment\n    annotations,\n)', __future__.annotations.compiler_flag),
     ('from __future__ import division  # from __future__ import annotations', _FF.division),
     ('"""# Title"""; from __future__ import annotations', __future__.annotations.compiler_flag),
     ('example = "from __future__ import annotations  # example"', 0),
