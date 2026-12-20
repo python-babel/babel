@@ -51,6 +51,19 @@ def test_wrapped_comments_roundtrip(attribute):
     assert second.getvalue() == first.getvalue()
 
 
+@pytest.mark.parametrize('include_lineno', [False, True])
+def test_location_wrapping_preserves_tabs(include_lineno):
+    catalog = Catalog()
+    catalog.add('Save', locations=[('a.py', 1), ('a\tb.py', 2)])
+    buf = BytesIO()
+    pofile.write_po(buf, catalog, omit_header=True, width=10, include_lineno=include_lineno)
+    buf.seek(0)
+    assert pofile.read_po(buf)['Save'].locations == [
+        ('a\tb.py', 2 if include_lineno else None),
+        ('a.py', 1 if include_lineno else None),
+    ]
+
+
 def test_enclosed_filenames_in_location_comment():
     catalog = Catalog()
     catalog.add("foo", lineno=2, locations=[("main 1.py", 1)], string="")

@@ -640,10 +640,21 @@ def generate_po(
     comment_width = width if width and width > 0 else 76
 
     comment_wrapper = TextWrapper(width=comment_width, break_long_words=False)
+    location_wrapper = TextWrapper(
+        width=comment_width,
+        break_long_words=False,
+        expand_tabs=False,
+        replace_whitespace=False,
+    )
     header_wrapper = TextWrapper(width=width, subsequent_indent="# ", break_long_words=False)
 
     def _format_comment(comment, prefix=''):
-        for line in comment_wrapper.wrap(comment):
+        wrapper = comment_wrapper
+        if prefix == ':' and '\t' in comment:
+            # Keep literal tabs in enclosed filenames while flattening line breaks.
+            comment = re.sub(r'[\r\n\v\f]', ' ', comment)
+            wrapper = location_wrapper
+        for line in wrapper.wrap(comment):
             yield f"#{prefix} {line.strip()}\n"
 
     def _get_conflict_string(conflicts: list[ConflictInfo], plural_index: int | None = None) -> str:
