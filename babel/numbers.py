@@ -595,6 +595,12 @@ def format_decimal(
     locale = Locale.parse(locale or LC_NUMERIC)
     if format is None:
         format = locale.decimal_formats[format]
+    if isinstance(format, str) and format.count(';') >= 2:
+        positive, negative, zero = format.split(';', 2)
+        if decimal.Decimal(str(number)) == 0:
+            format = zero
+        else:
+            format = f"{positive};{negative}"
     pattern = parse_pattern(format)
     return pattern.apply(
         number,

@@ -31,6 +31,11 @@ def test_subpatterns():
     assert numbers.format_decimal(-12345, '#,##0.##;(#)', locale='en_US') == '(12,345)'
 
 
+def test_subpatterns_zero_section():
+    assert numbers.format_decimal(-1, '#,##0;(#,##0);0', locale='en_US') == '(1)'
+    assert numbers.format_decimal(0, '#,##0;(#,##0);zero', locale='en_US') == 'zero'
+
+
 def test_default_rounding():
     """
     Testing Round-Half-Even (Banker's rounding)
