@@ -69,4 +69,5 @@ def get_territory_language_info(
     :return: Language information dictionary
     """
     territory = str(territory).upper()
-    return get_global("territory_languages").get(territory, {}).copy()
+    languages = get_global("territory_languages").get(territory, {})
+    return {language: info.copy() for language, info in languages.items()}
