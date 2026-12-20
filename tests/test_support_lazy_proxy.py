@@ -71,6 +71,24 @@ def test_lazy_proxy_hash_matches_wrapped_value():
     assert proxy in {"NAME"}
 
 
+def test_cached_none_lazy_proxy_stays_reachable_as_dict_key():
+    state = {"value": None}
+    calls = 0
+
+    def get_value():
+        nonlocal calls
+        calls += 1
+        return state["value"]
+
+    proxy = support.LazyProxy(get_value)
+    entries = {proxy: "present"}
+    state["value"] = 1
+
+    assert entries[proxy] == "present"
+    assert proxy in entries
+    assert calls == 1
+
+
 def test_uncached_lazy_proxy_is_unhashable():
     state = {"value": 1}
     proxy = support.LazyProxy(lambda: state["value"], enable_cache=False)
