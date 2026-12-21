@@ -45,6 +45,20 @@ def test_pathmatch():
     assert not util.pathmatch('./foo/**.py', 'blah/foo/bar/baz.py')
 
 
+@pytest.mark.parametrize(
+    ("pattern", "filename", "expected"),
+    [
+        ("locale/??/messages.py", "locale/en/messages.py", True),
+        ("locale/??/messages.py", "locale/eng/messages.py", False),
+        ("locale/??/messages.py", "locale/e/n/messages.py", False),
+        ("**/test_?*.py", "pkg/sub/test_ab.py", True),
+        ("**/test_*?.py", "test_ab.py", True),
+    ],
+)
+def test_pathmatch_adjacent_wildcards(pattern, filename, expected):
+    assert util.pathmatch(pattern, filename) is expected
+
+
 def test_fixed_zone_negative_offset():
     assert util.FixedOffsetTimezone(-60).zone == 'Etc/GMT-60'
 
