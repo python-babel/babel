@@ -192,9 +192,11 @@ The default keywords are equivalent to passing ::
   --keyword=ungettext:1,2
   --keyword=dgettext:2
   --keyword=dngettext:2,3
+  --keyword=dpgettext:2c,3
   --keyword=N_
   --keyword=pgettext:1c,2
   --keyword=npgettext:1c,2,3
+  --keyword=dnpgettext:2c,3,4
 
 
 
