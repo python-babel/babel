@@ -181,8 +181,11 @@ def pathmatch(pattern: str, filename: str) -> bool:
         '?/': '[^/]/',
         '*': '[^/]+',
         '*/': '[^/]+/',
-        '**/': '(?:.+/)*?',
-        '**': '(?:.+/)*?[^/]+',
+        # .+ already spans slashes, so one optional directory prefix is
+        # enough. Try no prefix first, as before, without retrying every
+        # possible split of the prefix on a mismatch.
+        '**/': '(?:.+/)??',
+        '**': '(?:.+/)??[^/]+',
     }
 
     if pattern.startswith('^'):
