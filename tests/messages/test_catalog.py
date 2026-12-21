@@ -53,6 +53,41 @@ def test_message_equality_uses_reflected_comparison():
     assert not (message != other)
 
 
+def test_no_python_format_round_trip():
+    # "% o" is also a valid octal conversion, so the text alone is ambiguous.
+    po = '#, no-python-format\nmsgid "25% off"\nmsgstr "Discount"\n\n'
+    messages = pofile.read_po(StringIO(po))
+    message = messages['25% off']
+    assert message.flags == {'no-python-format'}
+    assert not message.check()
+    assert ''.join(pofile.generate_po(messages, omit_header=True)) == po
+
+    unmarked = catalog.Message('25% off', 'Discount')
+    assert 'python-format' in unmarked.flags
+    assert unmarked.check()
+
+
+def test_no_python_format_survives_duplicate_and_update():
+    messages = catalog.Catalog()
+    messages.add('25% off', flags=['no-python-format'])
+    messages.add('25% off')
+    assert messages['25% off'].flags == {'no-python-format'}
+
+    template = catalog.Catalog()
+    template.add('25% off')
+    messages.update(template)
+    assert messages['25% off'].flags == {'no-python-format'}
+
+
+def test_no_python_format_does_not_disable_checks_for_a_changed_msgid():
+    messages = catalog.Catalog()
+    messages.add('Save 25% off today', 'Discount', flags=['no-python-format'])
+    template = catalog.Catalog()
+    template.add('Save %s off today')
+    messages.update(template)
+    assert messages['Save %s off today'].flags == {'fuzzy', 'python-format'}
+
+
 def test_message_python_format():
     assert catalog.PYTHON_FORMAT.search('foo %d bar')
     assert catalog.PYTHON_FORMAT.search('foo %s bar')
