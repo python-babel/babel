@@ -226,6 +226,25 @@ You can reference custom extractors in both formats. In TOML:
     pattern = "**.ctm"
     some_option = "foo"
 
+Jinja template syntax
+^^^^^^^^^^^^^^^^^^^^^
+
+Babel's Jinja extractor reads options from the extraction mapping, not from
+your application's Jinja environment. If your Flask app sets a custom Jinja
+line comment prefix, set that prefix in the extraction mapping too. For
+example, in ``babel.cfg``:
+
+.. code-block:: ini
+
+    [jinja2: **.html]
+    line_comment_prefix = ##
+    silent = false
+
+Run ``pybabel extract -F babel.cfg -o messages.pot templates`` to use this
+mapping. With this prefix, Jinja ignores template code on lines beginning with
+``##``. The optional ``silent = false`` setting makes template syntax errors
+visible instead of silently skipping the affected template.
+
 Common Options
 ^^^^^^^^^^^^^^
 
