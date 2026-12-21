@@ -829,6 +829,9 @@ def test_parse_time_fractional_seconds():
     assert dates.parse_time('00.123:30:15', format='ss.SSS:mm:HH') == time(
         15, 30, 0, 123000,
     )
+    # When the fraction is omitted, fields after it stay aligned.
+    assert dates.parse_time('00:30:15', format='ss.SSS:mm:HH') == time(15, 30)
+    assert dates.parse_time('15:00:30', format='HH:ss.SSS:mm') == time(15, 30)
     # A time formatted with fractional seconds parses back to itself.
     value = time(15, 30, 0, 123000)
     formatted = dates.format_time(value, format='HH:mm:ss.SSS', locale='en')

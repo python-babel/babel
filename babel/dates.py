@@ -1503,6 +1503,11 @@ def parse_time(
             ordered.append(category)
     if 'H' not in ordered or 'M' not in ordered:
         raise ValueError(f"No hour or minute field in format '{fmt.pattern}'")
+    # The fractional part may be omitted.  If there are fewer numbers
+    # than fields in the pattern, the fraction is the missing one, so
+    # drop it to keep the fields after it aligned with the numbers.
+    if 'F' in ordered and len(numbers) < len(ordered):
+        ordered.remove('F')
     # The format might not contain seconds, but parse them anyway
     # if the string has an extra number.
     if 'S' not in ordered:
