@@ -293,3 +293,61 @@ tr('c1', 'c2', '')
     messages = list(extract.extract('python', BytesIO(source), keywords, [], {}))
     assert messages == [(1, 'hello', [], 'c2')]
     assert ':2: warning: Empty msgid.' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ('method', 'source', 'expected'),
+    [
+        (
+            'python',
+            b"""\
+pgettext(ctx, 'hello')
+dpgettext('domain', ctx, 'hello')
+dpgettext('domain', None, 'hello')
+npgettext(ctx, 'one', 'many', n)
+dnpgettext('domain', ctx, 'one', 'many', n)
+pgettext(b'ctx', 'hello')
+dpgettext(domain, 'ctx', 'hello')
+pgettext('', 'empty_ctx')
+""",
+            [
+                (7, 'hello', [], 'ctx'),
+                (8, 'empty_ctx', [], ''),
+            ],
+        ),
+        (
+            'javascript',
+            b"""\
+pgettext(ctx, 'hello');
+dpgettext('domain', ctx, 'hello');
+npgettext(ctx, 'one', 'many', n);
+dnpgettext('domain', ctx, 'one', 'many', n);
+dpgettext(domain, 'ctx', 'hello');
+pgettext('', 'empty_ctx');
+""",
+            [
+                (5, 'hello', [], 'ctx'),
+                (6, 'empty_ctx', [], ''),
+            ],
+        ),
+    ],
+)
+def test_extract_context_keyword_with_non_literal_context(method, source, expected):
+    """Context-aware keywords with non-literal (None) contexts are skipped rather than extracted contextless."""
+    messages = list(extract.extract(method, BytesIO(source), extract.DEFAULT_KEYWORDS, [], {}))
+    assert messages == expected
+
+
+def test_extract_custom_non_literal_context_after_message_skips_warning(capsys):
+    """A trailing non-literal context skips the call without emitting an empty-msgid warning."""
+    source = b"""\
+tr('', ctx)
+tr('', 'ctx')
+tr('hello', ctx)
+tr('hello', 'ctx')
+"""
+    messages = list(extract.extract('python', BytesIO(source), {'tr': (1, (2, 'c'))}, [], {}))
+    assert messages == [(4, 'hello', [], 'ctx')]
+    err = capsys.readouterr().err
+    assert ':2: warning: Empty msgid.' in err
+    assert ':1: warning: Empty msgid.' not in err

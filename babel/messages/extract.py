@@ -403,6 +403,8 @@ def _match_messages_against_spec(
                 # Not enough arguments
                 return
             context = messages[context_index - 1]
+            if context is None:
+                return
             continue
         if last_index < index:
             # Not enough arguments
