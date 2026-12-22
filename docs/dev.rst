@@ -59,3 +59,28 @@ Assumptions to make:
 *   `time` without date is a very useless construct.  Do not try to
     support timezones for it.  If you do, assume that the current local
     date is assumed and not utc date.
+
+Preparing a release
+-------------------
+
+Before tagging a release, check that the package version in
+``babel/__init__.py``, the release version in ``docs/conf.py`` and the heading in
+``CHANGES.rst`` agree. Run the tests and check that the release artifacts build.
+From a clean checkout with a virtual environment activated, run::
+
+    python -m pip install build -e .
+    make import-cldr
+    python -m build
+
+The CLDR import generates the locale data required in both distributions. Check
+that both distributions in ``dist/`` contain the generated data, including
+``babel/global.dat`` and the files in ``babel/locale-data/``.
+
+The `CI workflow
+<https://github.com/python-babel/babel/blob/master/.github/workflows/ci.yml>`_
+builds the distributions for pull requests and pushes to ``master`` or
+``*-maint`` branches without publishing them. When a maintainer pushes a
+``vX.Y.Z`` tag matching the package version, the workflow publishes that run's
+distributions to PyPI and creates a draft GitHub release with the files and build
+provenance. Review the draft before publishing it on GitHub. Do not upload the
+local test build: CI publishes its own build from the tagged revision.
