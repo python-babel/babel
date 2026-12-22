@@ -704,3 +704,19 @@ def test_catalog_is_identical_with_pluralizable_context():
     same = catalog.Catalog(locale='en')
     same.add(('%d page', '%d pages'), ('%d page', '%d pages'), context='report')
     assert cat.is_identical(same)
+
+
+def test_delete_clears_conflicts_only_for_deleted_context():
+    cat = catalog.Catalog()
+    for context in ('menu', 'button'):
+        cat.add('Open', 'Ouvrir', context=context)
+        conflict = catalog.Message('Open', 'Ouvert', context=context)
+        cat.add_conflict(conflict, 'other.po', 'project', '1.0')
+
+    cat.delete('Open', context='menu')
+    cat.add('Open', 'Afficher', context='menu')
+
+    output = ''.join(pofile.generate_po(cat, omit_header=True))
+    assert 'msgstr "Afficher"' in output
+    assert not cat.get_conflicts('Open', context='menu')
+    assert cat.get_conflicts('Open', context='button')
