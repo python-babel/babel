@@ -174,7 +174,7 @@ class Message:
         self.string = string
         self.locations = list(dict.fromkeys(locations)) if locations else []
         self.flags = set(flags)
-        if id and self.python_format:
+        if id and 'no-python-format' not in self.flags and self.python_format:
             self.flags.add('python-format')
         else:
             self.flags.discard('python-format')
@@ -194,6 +194,12 @@ class Message:
             self.previous_id = []
         self.lineno = lineno
         self.context = context
+
+    def _merge_flags(self, other: Message) -> None:
+        self.flags.update(other.flags)
+        # An explicit opt-out takes precedence over automatic detection.
+        if 'no-python-format' in self.flags:
+            self.flags.discard('python-format')
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self.id!r} (flags: {list(self.flags)!r})>"
@@ -792,7 +798,7 @@ class Catalog:
             current.locations = list(dict.fromkeys([*current.locations, *message.locations]))
             current.auto_comments = list(dict.fromkeys([*current.auto_comments, *message.auto_comments]))  # fmt:skip
             current.user_comments = list(dict.fromkeys([*current.user_comments, *message.user_comments]))  # fmt:skip
-            current.flags |= message.flags
+            current._merge_flags(message)
         elif id == '':
             # special treatment for the header message
             self.mime_headers = message_from_string(message.string).items()
@@ -1032,7 +1038,8 @@ class Catalog:
             elif isinstance(message.string, (list, tuple)):
                 fuzzy = True
                 message.string = message.string[0]
-            message.flags |= oldmsg.flags
+            # The template determines Python format flags even for unchanged msgids.
+            message.flags.update(oldmsg.flags - {'no-python-format', 'python-format'})
             if fuzzy:
                 message.flags |= {'fuzzy'}
             self[message.id] = message
