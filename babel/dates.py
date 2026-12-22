@@ -624,13 +624,13 @@ def get_timezone_name(
     r"""Return the localized display name for the given timezone. The timezone
     may be specified using a ``datetime`` or `tzinfo` object.
 
-    >>> from datetime import time
-    >>> dt = time(15, 30, tzinfo=get_timezone('America/Los_Angeles'))
-    >>> get_timezone_name(dt, locale='en_US')  # doctest: +SKIP
+    >>> from datetime import datetime
+    >>> dt = datetime(2023, 1, 1, 15, 30, tzinfo=get_timezone('America/Los_Angeles'))
+    >>> get_timezone_name(dt, locale='en_US')
     'Pacific Standard Time'
     >>> get_timezone_name(dt, locale='en_US', return_zone=True)
     'America/Los_Angeles'
-    >>> get_timezone_name(dt, width='short', locale='en_US')  # doctest: +SKIP
+    >>> get_timezone_name(dt, width='short', locale='en_US')
     'PST'
 
     If this function gets passed only a `tzinfo` object and no concrete
@@ -915,13 +915,16 @@ def format_time(
     means that time values are left as-is, and the value of the `tzinfo`
     parameter is only used to display the timezone name if needed:
 
+    Use the generic time-zone pattern (``vvvv``) to display a name that does not
+    depend on the date:
+
     >>> t = time(15, 30)
-    >>> format_time(t, format='full', tzinfo=get_timezone('Europe/Paris'),
-    ...             locale='fr_FR')  # doctest: +SKIP
-    '15:30:00 heure normale d\u2019Europe centrale'
-    >>> format_time(t, format='full', tzinfo=get_timezone('US/Eastern'),
-    ...             locale='en_US')  # doctest: +SKIP
-    '3:30:00\u202fPM Eastern Standard Time'
+    >>> format_time(t, 'HH:mm:ss vvvv', tzinfo=get_timezone('Europe/Paris'),
+    ...             locale='fr_FR')
+    '15:30:00 heure d’Europe centrale'
+    >>> format_time(t, 'h:mm:ss a vvvv', tzinfo=get_timezone('US/Eastern'),
+    ...             locale='en_US')
+    '3:30:00 PM Eastern Time'
 
     :param time: the ``time`` or ``datetime`` object; if `None`, the current
                  time in UTC is used
