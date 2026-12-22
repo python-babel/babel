@@ -1038,11 +1038,8 @@ class Catalog:
             elif isinstance(message.string, (list, tuple)):
                 fuzzy = True
                 message.string = message.string[0]
-            if message.id == oldmsg.id:
-                message._merge_flags(oldmsg)
-            else:
-                # A changed source string may now contain real placeholders.
-                message.flags.update(oldmsg.flags - {'no-python-format', 'python-format'})
+            # The template determines Python format flags even for unchanged msgids.
+            message.flags.update(oldmsg.flags - {'no-python-format', 'python-format'})
             if fuzzy:
                 message.flags |= {'fuzzy'}
             self[message.id] = message

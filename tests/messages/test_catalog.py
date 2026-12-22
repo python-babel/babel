@@ -67,16 +67,27 @@ def test_no_python_format_round_trip():
     assert unmarked.check()
 
 
-def test_no_python_format_survives_duplicate_and_update():
+def test_no_python_format_survives_duplicate():
     messages = catalog.Catalog()
     messages.add('25% off', flags=['no-python-format'])
     messages.add('25% off')
     assert messages['25% off'].flags == {'no-python-format'}
 
+
+def test_update_uses_template_python_format_for_unchanged_msgid():
+    messages = catalog.Catalog()
+    messages.add('Use %(n)s', 'Use %(other)s', flags=['no-python-format', 'custom'])
+    messages.add('25% off', 'Discount')
     template = catalog.Catalog()
-    template.add('25% off')
+    template.add('Use %(n)s', flags=['python-format'])
+    template.add('25% off', flags=['no-python-format'])
+
     messages.update(template)
+
+    assert messages['Use %(n)s'].flags == {'python-format', 'custom'}
+    assert messages['Use %(n)s'].check()
     assert messages['25% off'].flags == {'no-python-format'}
+    assert not messages['25% off'].check()
 
 
 def test_no_python_format_does_not_disable_checks_for_a_changed_msgid():
