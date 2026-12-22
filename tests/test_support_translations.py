@@ -89,6 +89,7 @@ def test_pgettext_fallback(translations):
 def test_upgettext(translations):
     assert_equal_type_too('Voh', translations.ugettext('foo'))
     assert_equal_type_too('VohCTX', translations.upgettext('foo', 'foo'))
+    assert_equal_type_too('VohCTX1', translations.upgettext('foo', 'foo1'))
 
 
 def test_npgettext(translations):
@@ -113,6 +114,7 @@ def test_dpgettext(translations):
 def test_dupgettext(translations):
     assert_equal_type_too('VohD', translations.dugettext('messages1', 'foo'))
     assert_equal_type_too('VohCTXD', translations.dupgettext('messages1', 'foo', 'foo'))
+    assert_equal_type_too('VohCTXD1', translations.dupgettext('messages1', 'foo', 'foo1'))
 
 
 def test_dnpgettext(translations):
