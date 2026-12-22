@@ -704,3 +704,43 @@ def test_catalog_is_identical_with_pluralizable_context():
     same = catalog.Catalog(locale='en')
     same.add(('%d page', '%d pages'), ('%d page', '%d pages'), context='report')
     assert cat.is_identical(same)
+
+
+def test_message_single_element_copying_and_python_format():
+    locations = [('a.py', 1)]
+    auto_comments = ['auto']
+    user_comments = ['user']
+
+    msg = catalog.Message(
+        'hello',
+        'hallo',
+        locations=locations,
+        auto_comments=auto_comments,
+        user_comments=user_comments,
+    )
+    assert msg.locations == [('a.py', 1)]
+    assert msg.auto_comments == ['auto']
+    assert msg.user_comments == ['user']
+    assert not msg.python_format
+    assert 'python-format' not in msg.flags
+
+    # Mutating caller inputs must not affect the stored lists.
+    locations.append(('b.py', 2))
+    auto_comments.append('auto2')
+    user_comments.append('user2')
+    assert msg.locations == [('a.py', 1)]
+    assert msg.auto_comments == ['auto']
+    assert msg.user_comments == ['user']
+
+    # Single-element iterators/generators and percent-format plural messages still work.
+    msg_iter = catalog.Message(
+        ('one item', '%(n)d items'),
+        locations=iter([('c.py', 3)]),
+        auto_comments=iter(['note']),
+        user_comments=iter(['comment']),
+    )
+    assert msg_iter.locations == [('c.py', 3)]
+    assert msg_iter.auto_comments == ['note']
+    assert msg_iter.user_comments == ['comment']
+    assert msg_iter.python_format
+    assert 'python-format' in msg_iter.flags

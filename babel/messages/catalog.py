@@ -172,7 +172,13 @@ class Message:
         if not string and self.pluralizable:
             string = ('', '')
         self.string = string
-        self.locations = list(dict.fromkeys(locations)) if locations else []
+        if locations:
+            if isinstance(locations, (list, tuple)) and len(locations) == 1:
+                self.locations = [locations[0]]
+            else:
+                self.locations = list(dict.fromkeys(locations))
+        else:
+            self.locations = []
         self.flags = set(flags)
         if id and self.python_format:
             self.flags.add('python-format')
@@ -183,8 +189,20 @@ class Message:
         else:
             self.flags.discard('python-brace-format')
         # Collapse consecutive repeats without losing repeated wrapped fragments.
-        self.auto_comments = [comment for comment, _ in groupby(auto_comments)] if auto_comments else []
-        self.user_comments = [comment for comment, _ in groupby(user_comments)] if user_comments else []
+        if auto_comments:
+            if isinstance(auto_comments, (list, tuple)) and len(auto_comments) == 1:
+                self.auto_comments = [auto_comments[0]]
+            else:
+                self.auto_comments = [comment for comment, _ in groupby(auto_comments)]
+        else:
+            self.auto_comments = []
+        if user_comments:
+            if isinstance(user_comments, (list, tuple)) and len(user_comments) == 1:
+                self.user_comments = [user_comments[0]]
+            else:
+                self.user_comments = [comment for comment, _ in groupby(user_comments)]
+        else:
+            self.user_comments = []
         if previous_id:
             if isinstance(previous_id, str):
                 self.previous_id = [previous_id]
@@ -315,10 +333,10 @@ class Message:
         ids = self.id
         if isinstance(ids, (list, tuple)):
             for id in ids:  # Explicit loop for performance reasons.
-                if PYTHON_FORMAT.search(id):
+                if '%' in id and PYTHON_FORMAT.search(id):
                     return True
             return False
-        return bool(PYTHON_FORMAT.search(ids))
+        return '%' in ids and bool(PYTHON_FORMAT.search(ids))
 
     @property
     def python_brace_format(self) -> bool:

@@ -265,3 +265,10 @@ def test_issue_1134(case: str, abort_invalid: bool):
         output = pofile.read_po(buf)
         assert len(output) == 1
         assert output["foo"].string in ((''), ('', ''))
+
+
+def test_normalized_string_denormalize_lengths():
+    assert pofile._NormalizedString().denormalize() == ""
+    assert pofile._NormalizedString('"hello"').denormalize() == "hello"
+    assert pofile._NormalizedString(r'"hello\n"').denormalize() == "hello\n"
+    assert pofile._NormalizedString('"hello "', r'"world\n"').denormalize() == "hello world\n"
