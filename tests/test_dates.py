@@ -728,6 +728,14 @@ def test_parse_date():
     assert dates.parse_date('2004-04-01', locale='sv_SE', format='short') == date(2004, 4, 1)
 
 
+@pytest.mark.parametrize('case', ['13', '13/2026', '13 de dez. de 2026'])
+def test_parse_date_too_few_numbers(case):
+    # Fewer than three numbers cannot hold year, month, and day; this used
+    # to raise IndexError instead of ParseError.
+    with pytest.raises(dates.ParseError):
+        dates.parse_date(case, locale='pt_BR')
+
+
 @pytest.mark.parametrize(('today', 'yy', 'expected'), [
     ('2026-11-09', '99', 1999),
     ('2026-11-09', '46', 2046),

@@ -1420,6 +1420,15 @@ def parse_date(
         except ValueError:
             pass  # a locale format might fit better, so let's continue
 
+    if use_predefined_format and len(numbers) < 3:
+        # Year, month, and day each need a number; month names are not
+        # supported yet (see the FIXME below), so inputs such as
+        # "13 de dez. de 2026" only contain two numbers.
+        raise ParseError(
+            f"'{string}' does not represent a valid date: "
+            "expected year, month, and day numbers",
+        )
+
     if use_predefined_format:
         fmt = get_date_format(format=format, locale=locale)
     else:
