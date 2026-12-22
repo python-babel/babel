@@ -466,6 +466,27 @@ def test_format_date():
             "Sun, Apr 1, '07")
 
 
+def test_format_date_in_timezone(timezone_getter):
+    berlin = timezone_getter('Europe/Berlin')
+    naive_utc = datetime(2021, 3, 17, 23, 30)
+    assert dates.format_date(naive_utc, 'yyyy-MM-dd', 'en', tzinfo=berlin) == '2021-03-18'
+
+    aware = datetime(2021, 3, 18, 0, 30, tzinfo=FixedOffsetTimezone(120))
+    assert dates.format_date(aware, 'yyyy-MM-dd', 'en', tzinfo=UTC) == '2021-03-17'
+    assert dates.format_date(aware, 'yyyy-MM-dd', 'en') == '2021-03-18'
+
+
+def test_format_date_date_only_in_timezone(timezone_getter):
+    west = timezone_getter('America/Los_Angeles')
+    assert dates.format_date(date(2021, 3, 18), 'yyyy-MM-dd', 'en', tzinfo=west) == '2021-03-18'
+
+
+def test_format_date_today_in_timezone(timezone_getter):
+    with freeze_time('2021-03-18T00:30:00'):
+        west = timezone_getter('America/Los_Angeles')
+        assert dates.format_date(format='yyyy-MM-dd', locale='en', tzinfo=west) == '2021-03-17'
+
+
 def test_format_datetime(timezone_getter):
     dt = datetime(2007, 4, 1, 15, 30)
     assert (dates.format_datetime(dt, locale='en_US') ==
