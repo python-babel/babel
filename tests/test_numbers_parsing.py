@@ -29,6 +29,22 @@ def test_can_parse_decimals():
         numbers.parse_decimal('2,109,998', locale='de', numbering_system="unknown")
 
 
+def test_parse_decimal_invalid_input_without_decimal_traps():
+    with decimal.localcontext() as context:
+        context.traps[decimal.InvalidOperation] = False
+        with pytest.raises(numbers.NumberFormatError, match='not a valid decimal number'):
+            numbers.parse_decimal('2,109,998', locale='de')
+        assert not context.traps[decimal.InvalidOperation]
+
+
+def test_parse_decimal_strict_suggestions_without_decimal_traps():
+    with decimal.localcontext() as context:
+        context.traps[decimal.InvalidOperation] = False
+        with pytest.raises(numbers.NumberFormatError) as info:
+            numbers.parse_decimal('80.00.00', locale='de', strict=True)
+        assert info.value.suggestions == ['800.000']
+
+
 def test_parse_decimal_strict_mode():
     # Numbers with a misplaced grouping symbol should be rejected
     with pytest.raises(numbers.NumberFormatError) as info:
