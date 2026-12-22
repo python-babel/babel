@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use Babel in your research, please cite the software."
+title: Babel
+type: software
+authors:
+  - name: The Babel Team
+repository-code: "https://github.com/python-babel/babel"
+url: "https://babel.pocoo.org/"
+license: BSD-3-Clause
