@@ -1634,10 +1634,6 @@ class DateTimeFormat:
         elif char == 'a':
             return int(self.value.hour >= 12)  # 0 for am, 1 for pm
         elif char == 'b' or char == 'B':
-            # The day period, resolved the same way ``format_period`` resolves
-            # it, so a comparison agrees with what the pattern then renders:
-            # ``am``, ``noon`` or ``pm`` for ``b`` and ``in the morning`` or
-            # ``at night`` for ``B``.
             return get_period_id(self.value, locale=self.locale)
         else:
             raise NotImplementedError(
