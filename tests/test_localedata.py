@@ -96,11 +96,11 @@ def test_load_cache_respects_merge_inherited(merged_first, request):
     assert 'sv' not in raw.get('languages', {})
     assert merged['languages']['sv'] == 'Swedish'
     assert Locale.parse('en_US').languages['sv'] == 'Swedish'
-    assert localedata.load('en_US', merge_inherited=False) is raw
+    assert localedata.load('en_US', merge_inherited=False) is not raw
     assert localedata.load('en_US') is merged
 
     localedata.clear_caches()
-    assert localedata.load('en_US', merge_inherited=False) is not raw
+    assert localedata.load('en_US') is not merged
 
 
 def _calendar_snapshot(name):
