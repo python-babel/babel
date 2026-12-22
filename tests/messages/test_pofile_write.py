@@ -331,6 +331,27 @@ def test_file_sorted_po():
     assert value.find(b'main.py') < value.find(b'utils.py')
 
 
+def test_file_sorted_po_with_missing_line_numbers():
+    source = StringIO('''#: shared.py:1 main.py:10
+msgid "later"
+msgstr ""
+
+#: shared.py:1 main.py
+msgid "unnumbered"
+msgstr ""
+
+#: shared.py:1 main.py:2
+msgid "earlier"
+msgstr ""
+''')
+    catalog = pofile.read_po(source)
+    buf = BytesIO()
+    pofile.write_po(buf, catalog, sort_by_file=True, omit_header=True)
+    buf.seek(0)
+    messages = list(pofile.read_po(buf))
+    assert [m.id for m in messages if m.id] == ['unnumbered', 'earlier', 'later']
+
+
 def test_file_with_no_lineno():
     catalog = Catalog()
     catalog.add('bar', locations=[('utils.py', None)],
