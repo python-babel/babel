@@ -1340,3 +1340,10 @@ def test_issue_1192_fmt(timezone_getter):
     assert dates.format_datetime(dt, "YYYY-MM-dd H:mm z", locale="en_GB") == "2025-03-04 3:53 GMT-10"
     assert dates.format_datetime(dt, "YYYY-MM-dd H:mm zz", locale="en_US") == "2025-03-04 3:53 HST"
     assert dates.format_datetime(dt, "YYYY-MM-dd H:mm zz", locale="en_GB") == "2025-03-04 3:53 GMT-10"
+
+
+def test_parse_time_ignores_quoted_field_letters():
+    pattern = "'start' HH:mm:ss"
+    value = time(13, 25, 42)
+    formatted = dates.format_time(value, format=pattern, locale='en')
+    assert dates.parse_time(formatted, format=pattern) == value
