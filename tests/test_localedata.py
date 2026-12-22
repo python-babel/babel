@@ -84,6 +84,14 @@ def test_load():
     assert localedata.load('en_US') is localedata.load('en_US')
 
 
+def test_load_normalizes_locale_name():
+    # `exists()` accepts case/whitespace variants, so `load()` must too.
+    assert localedata.exists('en_us')
+    assert localedata.load('en_us') is localedata.load('en_US')
+    assert localedata.load(' EN_US ') is localedata.load('en_US')
+    assert localedata.get_locale_data('en_us') is localedata.get_locale_data('en_US')
+
+
 def _calendar_snapshot(name):
     locale = Locale.parse(name)
     return {
