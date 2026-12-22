@@ -811,6 +811,57 @@ def test_parse_time_custom_format():
     assert dates.parse_time('00:30:15', format='ss:mm:HH') == time(15, 30)
 
 
+@pytest.mark.parametrize(
+    ('locale', 'input', 'expected'),
+    [
+        # 'a': the locale's own names for AM and PM
+        ('ko', '오전 12:05', time(0, 5)),
+        ('ko', '오후 1:45', time(13, 45)),
+        ('es_US', '12:05 a.m.', time(0, 5)),
+        ('es_US', '9:10 p.m.', time(21, 10)),
+        ('el', '1:45 μ.μ.', time(13, 45)),
+        ('ar', '1:45 م', time(13, 45)),
+        # 'B': flexible day periods
+        ('zh_Hant_TW', '午夜12:00', time(0, 0)),
+        ('zh_Hant_TW', '凌晨12:00', time(0, 0)),
+        ('zh_Hant_TW', '凌晨12:05', time(0, 5)),
+        ('zh_Hant_TW', '中午12:00', time(12, 0)),
+        ('zh_Hant_TW', '中午12:30', time(12, 30)),
+        ('zh_Hant_TW', '下午1:45', time(13, 45)),
+        ('zh_Hant_TW', '晚上9:10', time(21, 10)),
+    ],
+)
+def test_parse_time_localized_day_period(locale, input, expected):
+    assert dates.parse_time(input, locale=locale, format='short') == expected
+
+
+@pytest.mark.parametrize(
+    ('locale', 'input', 'expected'),
+    [
+        # English markers typed in a locale whose own day period names are
+        # single letters or short words that occur inside them
+        ('gd', '3:30 PM', time(15, 30)),
+        ('mrh', '3:30 PM', time(15, 30)),
+        ('kab', '9:05 am', time(9, 5)),
+        ('kab', '12:15 AM', time(0, 15)),
+    ],
+)
+def test_parse_time_english_day_period_in_other_locale(locale, input, expected):
+    assert dates.parse_time(input, locale=locale, format='h:mm a') == expected
+
+
+@pytest.mark.all_locales
+def test_parse_time_reads_format_time_output(locale):
+    values = (time(0, 0, 7), time(0, 5), time(9, 15), time(12, 0), time(13, 45, 59), time(23))
+    for format in ('short', 'medium'):
+        has_seconds = 's' in dates.get_time_format(format, locale=locale).pattern
+        for value in values:
+            formatted = dates.format_time(value, format, locale=locale)
+            expected = value if has_seconds else value.replace(second=0)
+            parsed = dates.parse_time(formatted, locale=locale, format=format)
+            assert parsed == expected, formatted
+
+
 @pytest.mark.parametrize('case', ['', 'a', 'aaa'])
 @pytest.mark.parametrize('func', [dates.parse_date, dates.parse_time])
 def test_parse_errors(case, func):
