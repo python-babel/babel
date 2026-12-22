@@ -5,6 +5,14 @@ import pytest
 from babel.units import _DEPRECATED_UNIT_IDS, format_unit, get_unit_name
 
 
+@pytest.mark.parametrize(
+    ('number', 'expected'),
+    [(float('inf'), '∞ meters'), (float('-inf'), '-∞ meters'), (float('nan'), 'NaN meters')],
+)
+def test_format_unit_nonfinite(number, expected):
+    assert format_unit(number, 'length-meter', locale='en') == expected
+
+
 # New units in CLDR 46
 @pytest.mark.parametrize(
     ('unit', 'count', 'expected'),

@@ -27,6 +27,21 @@ def test_plural_rule():
     assert rule.rules == {'one': 'n is 1'}
 
 
+@pytest.mark.parametrize('number', ['Infinity', '-Infinity', 'NaN'])
+@pytest.mark.parametrize('number_type', [float, decimal.Decimal])
+def test_nonfinite_plural_rule(number_type, number):
+    rule = plural.PluralRule({'one': 'i is 1'})
+    value = number_type(number)
+    assert rule(value) == 'other'
+    assert plural.to_python(rule)(value) == 'other'
+
+
+@pytest.mark.parametrize('value', [10**400, decimal.Decimal('1e400')])
+def test_large_finite_plural_rule(value):
+    rule = plural.PluralRule({'many': 'n not in 0..1'})
+    assert rule(value) == 'many'
+
+
 def test_plural_rule_operands_i():
     rule = plural.PluralRule({'one': 'i is 1'})
     assert rule(1.2) == 'one'
