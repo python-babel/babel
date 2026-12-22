@@ -45,8 +45,6 @@ def test_format_interval_12_hour():
 
 
 def test_format_interval_day_period():
-    # zh_Hant spells the "hm" interval formats with the flexible day period
-    # field (B), which the interval code has to be able to compare.
     t2 = TEST_DT
     t1 = t2 - datetime.timedelta(hours=1)
     assert dates.format_interval(t1, t2, "hm", locale="zh_Hant") == "上午10:46至11:46"
@@ -55,8 +53,6 @@ def test_format_interval_day_period():
     t2 = datetime.datetime(2016, 1, 8, 14, 0)
     assert dates.format_interval(t1, t2, "hm", locale="zh_Hant") == "上午11:00至下午2:00"
 
-    # The comparison uses the same day period the formatter writes, so an
-    # instant that has its own label keeps it.
     noon = datetime.datetime(2026, 12, 13, 12, 0)
     assert dates.format_interval(
         noon,
