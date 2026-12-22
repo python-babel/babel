@@ -208,7 +208,11 @@ underscore characters instead of dashes, for example:
 This would be equivalent to invoking the command from the command-line as
 follows::
 
-    $ setup.py extract_messages -k _ -k gettext -k ngettext -F mapping.cfg -w 80
+    $ setup.py extract_messages -k "_ gettext ngettext" -F mapping.cfg -w 80
+
+With ``setup.py``, pass all keywords in a single quoted argument. If you repeat
+``-k``, Setuptools keeps only the last value. The standalone ``pybabel extract``
+command accepts repeated ``-k`` options.
 
 Any path names are interpreted relative to the location of the ``setup.py``
 file. For boolean options, use "true" or "false" values.
