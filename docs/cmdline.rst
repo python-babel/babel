@@ -268,7 +268,7 @@ a PO template file::
 If ``output_dir`` is specified, but ``output-file`` is not, the default
 filename of the output file will be::
 
-    <directory>/<locale>/LC_MESSAGES/<domain>.mo
+    <output_dir>/<locale>/LC_MESSAGES/<domain>.po
 
 If neither the ``output_file`` nor the ``locale`` option is set, this command
 looks for all catalog files in the base directory that match the given domain,
