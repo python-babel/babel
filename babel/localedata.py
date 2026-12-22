@@ -147,6 +147,10 @@ def load(name: os.PathLike[str] | str, merge_inherited: bool = True) -> dict[str
     name = os.path.basename(name)
     _cache_lock.acquire()
     try:
+        if name not in _cache:
+            # Accept the same case/whitespace variants as `exists()`;
+            # skipped for cached names as normalization scans all locale IDs.
+            name = normalize_locale(name) or name
         data = _cache.get(name)
         if not data:
             # Load inherited data
@@ -192,6 +196,7 @@ def get_locale_data(name: str) -> LocaleDataDict:
     return the same object. Alias resolutions memoized within it are
     locale-specific.
     """
+    name = normalize_locale(name) or name
     try:
         return _dict_cache[name]
     except KeyError:
