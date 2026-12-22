@@ -1363,6 +1363,44 @@ def _expand_two_digit_year(year: int) -> int:
     return expanded
 
 
+def _split_compact_date(string: str, pattern: str) -> list[str] | None:
+    """Split a separator-free digit string according to a fixed-width date pattern."""
+    tokens = tokenize_pattern(pattern)
+    widths: list[int] = []
+    seen: set[str] = set()
+    for tok_type, tok_value in tokens:
+        if tok_type != 'field':
+            return None
+        fieldchar, fieldnum = tok_value
+        char = fieldchar.lower()
+        if char == 'y' and fieldnum in (2, 4):
+            key = 'Y'
+        elif char in ('m', 'l') and fieldnum == 2:
+            key = 'M'
+        elif char == 'd' and fieldnum == 2:
+            key = 'D'
+        else:
+            return None
+        if key in seen:
+            return None
+        seen.add(key)
+        widths.append(fieldnum)
+
+    if len(seen) != 3:
+        return None
+    if len(string) != sum(widths):
+        raise ParseError(
+            f"'{string}' does not represent a valid date for format '{pattern}'",
+        )
+
+    parts: list[str] = []
+    offset = 0
+    for width in widths:
+        parts.append(string[offset : offset + width])
+        offset += width
+    return parts
+
+
 def parse_date(
     string: str,
     locale: Locale | str | None = None,
@@ -1373,6 +1411,8 @@ def parse_date(
     If an explicit format is provided, it is used to parse the date.
 
     >>> parse_date('01.04.2004', format='dd.MM.yyyy')
+    datetime.date(2004, 4, 1)
+    >>> parse_date('01042004', format='ddMMyyyy')
     datetime.date(2004, 4, 1)
 
     If no format is given, or if it is one of "full", "long", "medium",
@@ -1424,6 +1464,10 @@ def parse_date(
         fmt = get_date_format(format=format, locale=locale)
     else:
         fmt = parse_pattern(format)
+        if len(numbers) == 1 and numbers[0] == string.strip():
+            compact_parts = _split_compact_date(numbers[0], fmt.pattern)
+            if compact_parts is not None:
+                numbers = compact_parts
     format_str = fmt.pattern.lower()
     year_idx = format_str.index('y')
     month_idx = format_str.find('m')
