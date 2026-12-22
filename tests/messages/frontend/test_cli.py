@@ -26,6 +26,7 @@ from babel import __version__ as VERSION
 from babel.dates import format_datetime
 from babel.messages import Catalog, frontend
 from babel.messages.frontend import BaseError
+from babel.messages.mofile import read_mo
 from babel.messages.pofile import read_po, write_po
 from babel.util import LOCALTZ
 from tests.messages.consts import data_dir, get_po_file_path, i18n_dir
@@ -500,6 +501,50 @@ def test_compile_catalog(cli):
     cli.run(['pybabel', 'compile', '--locale', 'de_DE', '-d', i18n_dir])
     assert not os.path.isfile(mo_file), f'Expected no file at {mo_file!r}'
     assert sys.stderr.getvalue() == f'catalog {po_file} is marked as fuzzy, skipping\n'
+
+
+@pytest.mark.parametrize('use_hardlink', [False, True])
+def test_compile_preserves_source_when_output_is_same_file(cli, tmp_path, use_hardlink):
+    catalog_dir = tmp_path / 'en' / 'LC_MESSAGES'
+    catalog_dir.mkdir(parents=True)
+    source = catalog_dir / 'messages.po'
+    original = b'msgid ""\nmsgstr ""\n\nmsgid "hello"\nmsgstr "Hello"\n'
+    source.write_bytes(original)
+
+    if use_hardlink:
+        output = source.with_suffix('.mo')
+        try:
+            os.link(source, output)
+        except OSError as error:
+            pytest.skip(f'hard links unavailable: {error}')
+        args = ['--directory', str(tmp_path), '--locale', 'en']
+    else:
+        output = source
+        args = ['--input-file', str(source), '--output-file', str(output)]
+
+    status = cli.run(['pybabel', 'compile', *args])
+
+    assert source.read_bytes() == original
+    assert output.read_bytes() == original
+    assert status == 1
+    assert 'refer to the same file' in sys.stderr.getvalue()
+
+
+@pytest.mark.parametrize('existing_output', [False, True])
+def test_compile_allows_distinct_output_file(cli, tmp_path, existing_output):
+    source = tmp_path / 'messages.po'
+    original = b'msgid ""\nmsgstr ""\n\nmsgid "hello"\nmsgstr "Hello"\n'
+    source.write_bytes(original)
+    output = source.with_suffix('.mo')
+    if existing_output:
+        output.write_bytes(b'previous output')
+
+    status = cli.run(['pybabel', 'compile', '-i', str(source), '-o', str(output)])
+
+    assert status == 0
+    assert source.read_bytes() == original
+    with output.open('rb') as stream:
+        assert read_mo(stream)['hello'].string == 'Hello'
 
 
 def test_compile_fuzzy_catalog(cli):
