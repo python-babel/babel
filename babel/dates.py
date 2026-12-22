@@ -18,7 +18,6 @@ following environment variables, in that order:
 from __future__ import annotations
 
 import datetime
-import math
 import re
 import warnings
 import zoneinfo
@@ -1468,6 +1467,8 @@ def parse_time(
     datetime.time(15, 30)
     >>> parse_time('15:30:00', format='H:mm:ss')
     datetime.time(15, 30)
+    >>> parse_time('15:30:00.123', format='H:mm:ss.SSS')
+    datetime.time(15, 30, 0, 123000)
 
     :param string: the string containing the time
     :param locale: a `Locale` object or a locale identifier. Defaults to the system time locale.
@@ -1486,17 +1487,32 @@ def parse_time(
         fmt = get_time_format(format=format, locale=locale)
     else:
         fmt = parse_pattern(format)
-    format_str = fmt.pattern.lower()
-    hour_idx = format_str.find('h')
-    if hour_idx < 0:
-        hour_idx = format_str.index('k')
-    min_idx = format_str.index('m')
-    # format might not contain seconds
-    if (sec_idx := format_str.find('s')) < 0:
-        sec_idx = math.inf
-
-    indexes = sorted([(hour_idx, 'H'), (min_idx, 'M'), (sec_idx, 'S')])
-    indexes = {item[1]: idx for idx, item in enumerate(indexes)}
+    # Work out the order in which the numeric fields appear in the
+    # pattern.  Fractional seconds ('S') are distinct from seconds
+    # ('s'), and quoted literals are not fields.
+    field_chars = [
+        tok_value[0]
+        for tok_type, tok_value in tokenize_pattern(fmt.pattern)
+        if tok_type == 'field'
+    ]
+    categories = {'H': 'H', 'h': 'H', 'k': 'H', 'K': 'H', 'm': 'M', 's': 'S', 'S': 'F'}
+    ordered = []
+    for char in field_chars:
+        category = categories.get(char)
+        if category is not None and category not in ordered:
+            ordered.append(category)
+    if 'H' not in ordered or 'M' not in ordered:
+        raise ValueError(f"No hour or minute field in format '{fmt.pattern}'")
+    # The fractional part may be omitted.  If there are fewer numbers
+    # than fields in the pattern, the fraction is the missing one, so
+    # drop it to keep the fields after it aligned with the numbers.
+    if 'F' in ordered and len(numbers) < len(ordered):
+        ordered.remove('F')
+    # The format might not contain seconds, but parse them anyway
+    # if the string has an extra number.
+    if 'S' not in ordered:
+        ordered.append('S')
+    indexes = {category: idx for idx, category in enumerate(ordered)}
 
     # TODO: support time zones
 
@@ -1504,21 +1520,27 @@ def parse_time(
     # if it does, convert the hour from the 12-hour clock, on which
     # 12 AM and 12 PM are 00:00 and 12:00 respectively.
     hour = int(numbers[indexes['H']])
-    if 'a' in format_str:
+    if 'a' in field_chars:
         if 'pm' in string.lower():
             if hour != 12:
                 hour += 12
         elif 'am' in string.lower() and hour == 12:
             hour = 0
 
-    # Parse up to three numbers from the string.
-    minute = second = 0
-    if len(numbers) > 1:
-        minute = int(numbers[indexes['M']])
-        if len(numbers) > 2:
-            second = int(numbers[indexes['S']])
+    def _number(category):
+        idx = indexes.get(category)
+        if idx is None or idx >= len(numbers):
+            return None
+        return numbers[idx]
+
+    minute = int(_number('M') or 0)
+    second = int(_number('S') or 0)
+    # Fractional seconds are a decimal fraction: '.5' is half a
+    # second, and digits past microsecond precision are truncated.
+    fraction = _number('F') or '0'
+    microsecond = int((fraction + '000000')[:6])
     try:
-        return datetime.time(hour, minute, second)
+        return datetime.time(hour, minute, second, microsecond)
     except ValueError as e:
         raise ParseError(
             f"'{string}' does not represent a valid time for format '{fmt.pattern}'",

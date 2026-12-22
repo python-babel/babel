@@ -811,6 +811,33 @@ def test_parse_time_custom_format():
     assert dates.parse_time('00:30:15', format='ss:mm:HH') == time(15, 30)
 
 
+def test_parse_time_fractional_seconds():
+    assert dates.parse_time('15:30:00.123', format='HH:mm:ss.SSS') == time(
+        15, 30, 0, 123000,
+    )
+    assert dates.parse_time('15:30:00.5', format='HH:mm:ss.S') == time(
+        15, 30, 0, 500000,
+    )
+    assert dates.parse_time('15:30:00.05', format='HH:mm:ss.SSS') == time(
+        15, 30, 0, 50000,
+    )
+    assert dates.parse_time(
+        '15:30:00.123456', format='HH:mm:ss.SSSSSS',
+    ) == time(15, 30, 0, 123456)
+    # The fractional part may be omitted, and fields may be reordered.
+    assert dates.parse_time('15:30:00', format='HH:mm:ss.SSS') == time(15, 30)
+    assert dates.parse_time('00.123:30:15', format='ss.SSS:mm:HH') == time(
+        15, 30, 0, 123000,
+    )
+    # When the fraction is omitted, fields after it stay aligned.
+    assert dates.parse_time('00:30:15', format='ss.SSS:mm:HH') == time(15, 30)
+    assert dates.parse_time('15:00:30', format='HH:ss.SSS:mm') == time(15, 30)
+    # A time formatted with fractional seconds parses back to itself.
+    value = time(15, 30, 0, 123000)
+    formatted = dates.format_time(value, format='HH:mm:ss.SSS', locale='en')
+    assert dates.parse_time(formatted, format='HH:mm:ss.SSS') == value
+
+
 @pytest.mark.parametrize('case', ['', 'a', 'aaa'])
 @pytest.mark.parametrize('func', [dates.parse_date, dates.parse_time])
 def test_parse_errors(case, func):
