@@ -75,7 +75,8 @@ def denormalize(string: str) -> str:
     :param string: the string to denormalize
     """
     if '\n' in string:
-        escaped_lines = string.splitlines()
+        # splitlines() also splits literal characters inside quoted PO strings.
+        escaped_lines = re.split(r'\r\n?|\n', string)
         if string.startswith('""'):
             escaped_lines = escaped_lines[1:]
         return ''.join(map(unescape, escaped_lines))
