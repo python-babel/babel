@@ -398,7 +398,13 @@ def _match_messages_against_spec(
     last_index = len(messages)
     for index in spec:
         if isinstance(index, tuple):  # (n, 'c')
-            context = messages[index[0] - 1]
+            context_index = index[0]
+            if last_index < context_index:
+                # Not enough arguments
+                return
+            context = messages[context_index - 1]
+            if context is None:
+                return
             continue
         if last_index < index:
             # Not enough arguments
@@ -408,14 +414,11 @@ def _match_messages_against_spec(
             return
         translatable.append(message)
 
-    # keyword spec indexes are 1 based, therefore '-1'
-    if isinstance(spec[0], tuple):
-        # context-aware *gettext method
-        first_msg_index = spec[1] - 1
-    else:
-        first_msg_index = spec[0] - 1
+    if not translatable:
+        return
+
     # An empty string msgid isn't valid, emit a warning
-    if not messages[first_msg_index]:
+    if not translatable[0]:
         filename = getattr(fileobj, "name", None) or "(unknown)"
         sys.stderr.write(
             f"{filename}:{lineno}: warning: Empty msgid.  It is reserved by GNU gettext: gettext(\"\") "
