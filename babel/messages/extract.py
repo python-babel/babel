@@ -926,7 +926,9 @@ def parse_template_string(
     level = 0
     inside_str = False
     expression_contents = ''
-    for character in template_string[1:-1]:
+    line_starts = (match.end() for match in line_re.finditer(template_string))
+    next_line_start = next(line_starts, None)
+    for index, character in enumerate(template_string[1:-1], 1):
         if not inside_str and character in ('"', "'", '`'):
             inside_str = character
         elif inside_str == character and prev_character != r'\\':
@@ -936,6 +938,10 @@ def parse_template_string(
         if not inside_str:
             # start of `${...}` interpolation, or a nested `{` already inside one
             if character == '{' and (level or prev_character == '$'):
+                if level == 0:
+                    while next_line_start is not None and next_line_start <= index:
+                        lineno += 1
+                        next_line_start = next(line_starts, None)
                 level += 1
             elif level and character == '}':
                 level -= 1
@@ -950,7 +956,6 @@ def parse_template_string(
                         options,
                         lineno,
                     )
-                    lineno += len(line_re.findall(expression_contents))
                     expression_contents = ''
         prev_character = character
 

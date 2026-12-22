@@ -195,6 +195,31 @@ def test_inside_nested_template_string():
     assert messages == [(1, 'Greetings!', [], None), (1, 'This is a lovely evening.', [], None), (1, 'The day is really nice!', [], None)]
 
 
+@pytest.mark.parametrize('newline', [b'\n', b'\r\n', b'\r'])
+def test_template_expression_locations_after_literal_linebreaks(newline):
+    source = newline.join([
+        b"gettext('Before');",
+        b'const message = `',
+        b"  ${gettext('First')}",
+        b'  untranslated text',
+        b'  ${',
+        b"    gettext('Second')",
+        b'  }',
+        b'`;',
+        b"gettext('After');",
+    ])
+    messages = list(
+        extract.extract('javascript', BytesIO(source), options={'parse_template_string': True}),
+    )
+
+    assert messages == [
+        (1, 'Before', [], None),
+        (3, 'First', [], None),
+        (6, 'Second', [], None),
+        (9, 'After', [], None),
+    ]
+
+
 def test_template_string_with_parameters() -> None:
     buf = BytesIO(
         b'`${gettext("text %(param)s", { param: myVar })}`;',
