@@ -41,8 +41,10 @@ def format_list(
     style: Literal[
         'standard',
         'standard-short',
+        'standard-narrow',
         'or',
         'or-short',
+        'or-narrow',
         'unit',
         'unit-short',
         'unit-narrow',
@@ -64,7 +66,7 @@ def format_list(
     set forth in the CLDR root XML file, and raise a ValueError if no suitable replacement
     can be found.
 
-    The following text is verbatim from the Unicode TR35-49 spec [1].
+    Styles follow the Unicode TR35-49 specification [1].
 
     * standard:
       A typical 'and' list for arbitrary placeholders.
@@ -72,12 +74,16 @@ def format_list(
     * standard-short:
       A short version of an 'and' list, suitable for use with short or abbreviated placeholder values.
       eg. "Jan., Feb., and Mar."
+    * standard-narrow:
+      A particularly compact list of items joined with the standard style.
     * or:
       A typical 'or' list for arbitrary placeholders.
       eg. "January, February, or March"
     * or-short:
       A short version of an 'or' list.
       eg. "Jan., Feb., or Mar."
+    * or-narrow:
+      A particularly compact list of alternatives.
     * unit:
       A list suitable for wide units.
       eg. "3 feet, 7 inches"
