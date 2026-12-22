@@ -727,9 +727,9 @@ class ExtractMessages(CommandMixin):
 
 def _init_catalog(*, input_file, output_file, locale: Locale, width: int) -> None:
     with open(input_file, 'rb') as infile:
-        # Although reading from the catalog template, read_po must be fed
-        # the locale in order to correctly calculate plurals
-        catalog = read_po(infile, locale=locale)
+        # Not passing the locale: the template's plural messages may have more
+        # (empty) msgstr entries than the locale has plural forms.
+        catalog = read_po(infile)
 
     catalog.locale = locale
     catalog.revision_date = datetime.datetime.now(LOCALTZ)
