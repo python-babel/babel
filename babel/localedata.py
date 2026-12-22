@@ -25,7 +25,6 @@ from itertools import chain
 from typing import Any
 
 _cache: dict[str, Any] = {}
-_unmerged_cache: dict[str, Any] = {}
 _dict_cache: dict[str, LocaleDataDict] = {}
 _cache_lock = threading.RLock()
 _dirname = os.path.join(os.path.dirname(__file__), 'locale-data')
@@ -131,8 +130,8 @@ def load(name: os.PathLike[str] | str, merge_inherited: bool = True) -> dict[str
     >>> d['languages']['sv']
     'Swedish'
 
-    Note that the results are cached, and subsequent requests for the same
-    locale and ``merge_inherited`` setting return the same dictionary:
+    Only inherited data is cached. With the default settings, subsequent
+    requests for the same locale return the same dictionary:
 
     >>> d1 = load('en_US')
     >>> d2 = load('en_US')
@@ -148,8 +147,7 @@ def load(name: os.PathLike[str] | str, merge_inherited: bool = True) -> dict[str
     name = os.path.basename(name)
     _cache_lock.acquire()
     try:
-        data_cache = _cache if merge_inherited else _unmerged_cache
-        data = data_cache.get(name)
+        data = _cache.get(name) if merge_inherited else None
         if data is None:
             # Load inherited data
             if name == 'root' or not merge_inherited:
@@ -171,7 +169,8 @@ def load(name: os.PathLike[str] | str, merge_inherited: bool = True) -> dict[str
                     merge(data, pickle.load(fileobj))
                 else:
                     data = pickle.load(fileobj)
-            data_cache[name] = data
+            if merge_inherited:
+                _cache[name] = data
         return data
     finally:
         _cache_lock.release()
@@ -183,7 +182,6 @@ def clear_caches() -> None:
     """
     with _cache_lock:
         _cache.clear()
-        _unmerged_cache.clear()
         _dict_cache.clear()
 
 
