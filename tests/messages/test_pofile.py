@@ -20,6 +20,21 @@ from babel.messages.catalog import Catalog
 from babel.messages.pofile import _enclose_filename_if_necessary, _extract_locations
 
 
+def test_read_po_decodes_extended_header_parameters():
+    source = BytesIO(
+        b'''msgid ""\n'''
+        b'''msgstr ""\n'''
+        b'''"Content-Type: text/plain; charset*=utf-8''iso-8859-1\\n"\n'''
+        b'''"Plural-Forms: nplurals*=utf-8''3; plural*=utf-8''n%20%25%203\\n"\n'''
+    )
+
+    catalog = pofile.read_po(source, abort_invalid=True)
+
+    assert catalog.charset == 'iso-8859-1'
+    assert catalog.num_plurals == 3
+    assert catalog.plural_expr == 'n % 3'
+
+
 @pytest.mark.parametrize(
     ('prefix', 'attribute'),
     [('#.', 'auto_comments'), ('#', 'user_comments')],
