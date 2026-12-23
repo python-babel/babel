@@ -55,16 +55,22 @@ def test_message_with_line_comment(newline):
     assert messages == [(3, '_', 'Bonjour à tous', ['NOTE: hello'])]
 
 
-def test_message_with_multiline_comment():
-    buf = BytesIO("""\
-/* NOTE: hello
-and bonjour
-  and servus */
-msg = _('Bonjour à tous')
-""".encode('utf-8'))
+@pytest.mark.parametrize(
+    'newline',
+    ['\n', '\r\n', '\r', '\N{LINE SEPARATOR}', '\N{PARAGRAPH SEPARATOR}'],
+)
+def test_message_with_multiline_comment(newline):
+    buf = BytesIO(newline.join([
+        "/* NOTE: hello",
+        "and bonjour",
+        "  and servus */",
+        "msg = _('Bonjour à tous')",
+        "",
+    ]).encode('utf-8'))
     messages = list(extract.extract_javascript(buf, ('_',), ['NOTE:'], {}))
-    assert messages[0][2] == 'Bonjour à tous'
-    assert messages[0][3] == ['NOTE: hello', 'and bonjour', '  and servus']
+    assert messages == [
+        (4, '_', 'Bonjour à tous', ['NOTE: hello', 'and bonjour', '  and servus']),
+    ]
 
 
 def test_ignore_function_definitions():
@@ -123,10 +129,8 @@ EXPECTED_JSX_MESSAGES = ["hello", "String1", "String 2", "String 3", "String 4",
 def test_jsx_extraction(jsx_enabled):
     buf = BytesIO(JSX_SOURCE)
     messages = [m[2] for m in extract.extract_javascript(buf, ('_', 'gettext'), [], {"jsx": jsx_enabled})]
-    if jsx_enabled:
-        assert messages == EXPECTED_JSX_MESSAGES
-    else:
-        assert messages != EXPECTED_JSX_MESSAGES
+    # This source happens to be lexable even without JSX support.
+    assert messages == EXPECTED_JSX_MESSAGES
 
 
 def test_dotted_keyword_extract():
@@ -227,3 +231,169 @@ def test_template_string_respects_source_encoding(encoding):
     )
 
     assert messages == [(1, 'café', [], None), (2, 'café', [], None)]
+
+
+def extract_js(source, keywords=('_', 'gettext', 'ngettext'), options=None, comment_tags=()):
+    buf = BytesIO(source.encode())
+    return [
+        (lineno, message)
+        for lineno, _, message, _ in extract.extract_javascript(buf, keywords, comment_tags, options or {})
+    ]
+
+
+def test_regexp_does_not_swallow_messages():
+    # https://github.com/python-babel/babel/issues/616, #640
+    assert extract_js("""\
+x = _('string1');
+p.replace(/>/g, '&gt;').replace('/', '');
+var expr2 = /'/g;
+z = _('string2');
+""") == [(1, 'string1'), (4, 'string2')]
+
+
+def test_line_numbers_after_multiline_jsx_tag():
+    assert extract_js("""\
+x = <a
+  title={_('t')}
+  alt="
+">
+  {_('c')}
+</a>;
+_('after')
+""") == [(2, 't'), (5, 'c'), (7, 'after')]
+
+
+def test_inside_template_string_with_quotes():
+    # https://github.com/python-babel/babel/issues/989
+    assert extract_js("""\
+`<label>${_('AA0')}</label>
+<select data-placeholder="${_('AA1')}">${_('AA2')}</select>
+<select data-placeholder="` + _('AA3') + `">${_('AA4')}</select>
+<select data-placeholder="">${_('AA5')}</select>
+<select data-placeholder="">` + _('AA6') + `</select>`
+""") == [
+        (1, 'AA0'), (2, 'AA1'), (2, 'AA2'), (3, 'AA3'), (3, 'AA4'), (4, 'AA5'), (5, 'AA6'),
+    ]  # fmt: skip
+
+
+def test_template_string_with_substitution_as_message():
+    assert extract_js("_(`hi ${name}`); gettext`yo ${_('inner')}`") == [
+        (1, 'hi ${name}'),
+        (1, 'inner'),
+        (1, "yo ${_('inner')}"),
+    ]
+
+
+def test_parse_template_string_function():
+    messages = list(extract.parse_template_string("`a ${_('b')}\n${_('c')}`", ('_',), [], {}, 5))
+    assert [(m[0], m[2]) for m in messages] == [(5, 'b'), (6, 'c')]
+
+
+def test_nested_calls():
+    assert extract_js("""\
+_('Hello %s', _('Person'));
+_('a',
+  f([_('b'), gettext('c')]));
+""") == [(1, 'Hello %s'), (1, 'Person'), (2, 'a'), (3, 'b'), (3, 'c')]
+
+
+def test_nested_brackets_are_not_arguments():
+    assert extract_js("ngettext('a', 'b', {n: 1, s: 'x'}.n, ['y'], f('z'))") == [
+        (1, ('a', 'b', None, None)),
+    ]
+
+
+@pytest.mark.parametrize('source', [
+    "function* gettext(v = 'def') {}",
+    "function /* c */ gettext(v = 'def') {}",
+])  # fmt: skip
+def test_ignore_function_definition_variants(source):
+    assert extract_js(source + " gettext('call')") == [(1, 'call')]
+
+
+@pytest.mark.parametrize('source', [
+    "x = obj. function * gettext('a')",
+    "x = 1..function * gettext('a')",
+    "x = { function: gettext('a') }",
+    "x = { function, y: gettext('a') }",
+])  # fmt: skip
+def test_property_named_function_is_not_a_definition(source):
+    assert extract_js(source) == [(1, 'a')]
+
+
+@pytest.mark.parametrize('source', ["_()", "_(foo)", "_(foo, bar)", "_(foo(), [bar])"])
+def test_calls_without_literal_arguments_are_skipped(source):
+    assert extract_js(source) == []
+
+
+def test_surrogate_pair_across_concatenated_strings():
+    assert extract_js(r"_('\uD83D' + '\uDE00')") == [(1, '\U0001F600')]
+
+
+def test_dotted_keywords_match_suffix():
+    messages = extract_js("this.i18n._('a'); i18n\n  ._('b'); foo._('c'); i18n.foo('d')", ('i18n._',))
+    assert messages == [(1, 'a'), (2, 'b')]
+    assert extract_js("foo._('c'); i18n?._('d')", ('_',)) == [(1, 'c'), (1, 'd')]
+    assert extract_js("i18n?._('e'); this?.i18n . _('f')", ('i18n._',)) == [(1, 'e'), (1, 'f')]
+    assert extract_js("this.#_('g'); this.#i18n._('h')", ('_',)) == [(1, 'g'), (1, 'h')]
+
+
+def test_optional_calls():
+    assert extract_js("_?.('a'); i18n._?.('b'); f()?.('c'); a?.[_('d')]") == [(1, 'a'), (1, 'b'), (1, 'd')]
+    assert extract_js("this.i18n._?.('a'); _?.('b')", ('i18n._',)) == [(1, 'a')]
+
+
+@pytest.mark.parametrize(('filename', 'source', 'expected'), [
+    # `<string>` is a type assertion in TypeScript, but would be an element in TSX
+    ('a.ts', 'const value = <string>input; _("</string>");', ['</string>']),
+    ('a.tsx', 'const value = <string>input; _("</string>");', []),
+    ('a.tsx', "const value = <b>it's</b>; _('a');", ['a']),
+    ('a.jsx', "const value = <b>it's</b>; _('a');", ['a']),
+    ('a.js', "const value = <b>it's</b>; _('a');", ['a']),
+    ('A.TS', 'const value = <string>input; _("</string>");', ['</string>']),
+])  # fmt: skip
+def test_jsx_default_goes_by_file_extension(tmp_path, filename, source, expected):
+    path = tmp_path / filename
+    path.write_text(source)
+    messages = extract.extract_from_file('javascript', path, keywords={'_': None})
+    assert [message for _, message, _, _ in messages] == expected
+
+
+def test_jsx_option_overrides_file_name(tmp_path):
+    path = tmp_path / 'a.tsx'
+    path.write_text('const value = <string>input; _("</string>");')
+    messages = extract.extract_from_file(
+        'javascript', path, keywords={'_': None}, options={'jsx': False},
+    )
+    assert [message for _, message, _, _ in messages] == ['</string>']
+
+
+def test_comment_before_nested_call():
+    buf = BytesIO(b"// NOTE: hello\n_('a', _('b'))")
+    messages = list(extract.extract_javascript(buf, ('_',), ['NOTE:'], {}))
+    assert messages == [(2, '_', 'a', ['NOTE: hello']), (2, '_', 'b', [])]
+
+
+@pytest.mark.parametrize('comment', ['// NOTE: inner', '/* NOTE: inner */'])
+def test_comment_within_call(comment):
+    buf = BytesIO(f"_('a',\n{comment}\n_('b'))\n_(\n{comment}\n'c')".encode())
+    messages = list(extract.extract_javascript(buf, ('_',), ['NOTE:'], {}))
+    assert messages == [
+        (1, '_', 'a', []),
+        (3, '_', 'b', ['NOTE: inner']),
+        (4, '_', 'c', ['NOTE: inner']),
+    ]
+
+
+def test_translator_comments_in_jsx_tag():
+    buf = BytesIO(b"""\
+x = <a
+  // NOTE: the title
+  title={_('t')}
+  /* NOTE: the
+     label */
+  label={_('l')}
+/>
+""")
+    messages = list(extract.extract_javascript(buf, ('_',), ['NOTE:'], {}))
+    assert messages == [(3, '_', 't', ['NOTE: the title']), (6, '_', 'l', ['NOTE: the', 'label'])]
