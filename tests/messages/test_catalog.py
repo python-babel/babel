@@ -195,6 +195,51 @@ def test_catalog_update_message_updates_comments():
     assert cat['foo'].auto_comments == ['Foo Bar comment 2']
 
 
+def test_catalog_update_project_and_version():
+    template = catalog.Catalog(project='Foobar', version='2.0')
+    template.add('hi')
+    cat = catalog.Catalog(locale='de_DE', project='Foobar', version='1.0')
+    cat.add('hi', 'hallo')
+    cat.update(template)
+    assert cat.project == 'Foobar'
+    assert cat.version == '2.0'
+    assert dict(cat.mime_headers)['Project-Id-Version'] == 'Foobar 2.0'
+
+
+def test_catalog_update_keeps_project_and_version_for_default_template():
+    template = catalog.Catalog()
+    template.add('hi')
+    cat = catalog.Catalog(locale='de_DE', project='Foobar', version='1.0')
+    cat.add('hi', 'hallo')
+    cat.update(template)
+    assert cat.project == 'Foobar'
+    assert cat.version == '1.0'
+
+
+def test_catalog_update_keeps_project_and_version_for_placeholder_templates():
+    # (project, version) pairs as header parsing produces them for
+    # templates without real project information: xgettext's
+    # "PACKAGE VERSION", an empty header, and a single-word header
+    # (which parsing puts entirely into the version). None of them may
+    # clobber or mix with the catalog's real values.
+    for project, version in [
+        ('PACKAGE', 'VERSION'),
+        ('PACKAGE', '9.9'),
+        ('PROJECT', '9.9'),
+        ('', ''),
+        ('', 'foo'),
+    ]:
+        template = catalog.Catalog()
+        template.project = project
+        template.version = version
+        template.add('hi')
+        cat = catalog.Catalog(locale='de_DE', project='Foobar', version='1.0')
+        cat.add('hi', 'hallo')
+        cat.update(template)
+        assert cat.project == 'Foobar'
+        assert cat.version == '1.0'
+
+
 def test_catalog_update_fuzzy_matching_with_case_change():
     cat = catalog.Catalog()
     cat.add('FOO', 'Voh')
