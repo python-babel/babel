@@ -640,10 +640,15 @@ def generate_po(
     comment_width = width if width and width > 0 else 76
 
     comment_wrapper = TextWrapper(width=comment_width, break_long_words=False)
+    # A double hyphen in a filename is not a line break opportunity.
+    location_wrapper = TextWrapper(
+        width=comment_width, break_long_words=False, break_on_hyphens=False,
+    )
     header_wrapper = TextWrapper(width=width, subsequent_indent="# ", break_long_words=False)
 
     def _format_comment(comment, prefix=''):
-        for line in comment_wrapper.wrap(comment):
+        wrapper = location_wrapper if prefix == ':' else comment_wrapper
+        for line in wrapper.wrap(comment):
             yield f"#{prefix} {line.strip()}\n"
 
     def _get_conflict_string(conflicts: list[ConflictInfo], plural_index: int | None = None) -> str:
