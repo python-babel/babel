@@ -18,6 +18,7 @@ import pathlib
 import shutil
 import sys
 from datetime import datetime, timedelta
+from gettext import GNUTranslations
 from io import StringIO
 
 import pytest
@@ -500,6 +501,36 @@ def test_compile_catalog(cli):
     cli.run(['pybabel', 'compile', '--locale', 'de_DE', '-d', i18n_dir])
     assert not os.path.isfile(mo_file), f'Expected no file at {mo_file!r}'
     assert sys.stderr.getvalue() == f'catalog {po_file} is marked as fuzzy, skipping\n'
+
+
+def test_compile_input_file_needs_locale_for_default_output(cli, tmp_path):
+    po_file = tmp_path / 'input.po'
+    po_file.write_bytes(b'msgid "Hello"\nmsgstr "Hallo"\n')
+
+    with pytest.raises(SystemExit) as exc:
+        cli.run(['pybabel', 'compile', '-i', str(po_file), '-d', str(tmp_path)])
+
+    assert exc.value.code == 2
+    assert 'specify a locale or an output file' in sys.stderr.getvalue()
+    assert set(tmp_path.iterdir()) == {po_file}
+
+
+@pytest.mark.parametrize('explicit_output', [False, True])
+def test_compile_input_file_with_valid_output_options(cli, tmp_path, explicit_output):
+    po_file = tmp_path / 'input.po'
+    po_file.write_bytes(b'msgid "Hello"\nmsgstr "Hallo"\n')
+    args = ['pybabel', 'compile', '--use-fuzzy', '-i', str(po_file)]
+    if explicit_output:
+        mo_file = tmp_path / 'custom.mo'
+        args += ['-o', str(mo_file)]
+    else:
+        mo_file = tmp_path / 'de' / 'LC_MESSAGES' / 'messages.mo'
+        mo_file.parent.mkdir(parents=True)
+        args += ['-d', str(tmp_path), '-l', 'de']
+
+    assert cli.run(args) == 0
+    with mo_file.open('rb') as compiled:
+        assert GNUTranslations(compiled).gettext('Hello') == 'Hallo'
 
 
 def test_compile_fuzzy_catalog(cli):

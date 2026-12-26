@@ -329,6 +329,8 @@ class CompileCatalog(CommandMixin):
             raise OptionError('you must specify either the input file or the base directory')
         if not self.output_file and not self.directory:
             raise OptionError('you must specify either the output file or the base directory')
+        if self.input_file and not self.output_file and not self.locale:
+            raise OptionError('specify a locale or an output file for --input-file')
 
     def run(self):
         n_errors = 0
