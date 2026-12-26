@@ -310,6 +310,43 @@ def test_update_dir(tmp_path, explicit_locale: bool):
         assert (tmp_path / locale / "LC_MESSAGES" / "messages.po").stat().st_size > 0
 
 
+@pytest.fixture
+def update_files(tmp_path):
+    template = tmp_path / 'messages.pot'
+    template.write_bytes(b'msgid "new"\nmsgstr ""\n')
+    catalog = tmp_path / 'messages.po'
+    catalog.write_bytes(b'msgid "old"\nmsgstr "alt"\n')
+    cmd = configure_cli_command(
+        ['update', '-i', str(template), '-o', str(catalog), '-l', 'de'],
+    )
+    return cmd, catalog
+
+
+def test_update_replace_error_preserves_catalog(update_files, tmp_path, monkeypatch):
+    cmd, catalog = update_files
+    original = catalog.read_bytes()
+    files = set(tmp_path.iterdir())
+
+    def fail_replace(src, dst):
+        raise PermissionError('cannot replace catalog')
+
+    monkeypatch.setattr(frontend.os, 'rename', fail_replace)
+    monkeypatch.setattr(frontend.os, 'replace', fail_replace)
+    with pytest.raises(PermissionError, match='cannot replace catalog'):
+        cmd.run()
+    assert catalog.read_bytes() == original
+    assert set(tmp_path.iterdir()) == files
+
+
+def test_update_preserves_neighboring_file(update_files, tmp_path):
+    cmd, catalog = update_files
+    neighbor = tmp_path / 'tmpmessages.po'
+    neighbor.write_bytes(b'unrelated')
+    assert not cmd.run()
+    assert b'msgid "new"' in catalog.read_bytes()
+    assert neighbor.read_bytes() == b'unrelated'
+
+
 def test_extract_cli_knows_dash_s():
     # This is a regression test for https://github.com/python-babel/babel/issues/390
     cmdinst = configure_cli_command("extract -s -o foo babel")

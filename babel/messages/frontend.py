@@ -957,11 +957,9 @@ class UpdateCatalog(CommandMixin):
                 update_creation_date=not self.ignore_pot_creation_date,
             )
 
-            tmpname = os.path.join(
-                os.path.dirname(filename),
-                tempfile.gettempprefix() + os.path.basename(filename),
-            )
-            try:
+            # Stage on the same filesystem so a failed replace leaves the catalog intact.
+            with tempfile.TemporaryDirectory(dir=os.path.dirname(filename)) as tmpdir:
+                tmpname = os.path.join(tmpdir, os.path.basename(filename))
                 with open(tmpname, 'wb') as tmpfile:
                     write_po(
                         tmpfile,
@@ -971,31 +969,17 @@ class UpdateCatalog(CommandMixin):
                         omit_header=self.omit_header,
                         width=self.width,
                     )
-            except Exception:
-                os.remove(tmpname)
-                raise
 
-            if self.check:
-                with open(filename, "rb") as origfile:
-                    original_catalog = read_po(origfile)
-                with open(tmpname, "rb") as newfile:
-                    updated_catalog = read_po(newfile)
-                updated_catalog.revision_date = original_catalog.revision_date
-                check_status[filename] = updated_catalog.is_identical(original_catalog)
-                os.remove(tmpname)
-                continue
+                if self.check:
+                    with open(filename, "rb") as origfile:
+                        original_catalog = read_po(origfile)
+                    with open(tmpname, "rb") as newfile:
+                        updated_catalog = read_po(newfile)
+                    updated_catalog.revision_date = original_catalog.revision_date
+                    check_status[filename] = updated_catalog.is_identical(original_catalog)
+                    continue
 
-            try:
-                os.rename(tmpname, filename)
-            except OSError:
-                # We're probably on Windows, which doesn't support atomic
-                # renames, at least not through Python
-                # If the error is in fact due to a permissions problem, that
-                # same error is going to be raised from one of the following
-                # operations
-                os.remove(filename)
-                shutil.copy(tmpname, filename)
-                os.remove(tmpname)
+                os.replace(tmpname, filename)
 
         if self.check:
             for filename, up_to_date in check_status.items():
