@@ -23,7 +23,7 @@ import re
 import warnings
 import zoneinfo
 from collections.abc import Iterable
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from typing import TYPE_CHECKING, Literal, SupportsInt
 
 from babel import localtime
@@ -1487,9 +1487,7 @@ def parse_time(
     else:
         fmt = parse_pattern(format)
     # Quoted literals can contain field letters, e.g. the s in 'start'.
-    format_str = ''.join(
-        value[0].lower() for kind, value in tokenize_pattern(fmt.pattern) if kind == 'field'
-    )
+    format_str = fmt._field_order.lower()
     hour_idx = format_str.find('h')
     if hour_idx < 0:
         hour_idx = format_str.index('k')
@@ -1532,6 +1530,14 @@ class DateTimePattern:
     def __init__(self, pattern: str, format: DateTimeFormat):
         self.pattern = pattern
         self.format = format
+
+    @cached_property
+    def _field_order(self) -> str:
+        # Older pickled locale data and directly constructed patterns lack
+        # this metadata. Derive it lazily once for those instances.
+        return ''.join(
+            value[0] for kind, value in tokenize_pattern(self.pattern) if kind == 'field'
+        )
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self.pattern!r}>"
@@ -1966,6 +1972,7 @@ def parse_pattern(pattern: str | DateTimePattern) -> DateTimePattern:
 @lru_cache(maxsize=1024)
 def _cached_parse_pattern(pattern: str) -> DateTimePattern:
     result = []
+    fields = []
 
     for tok_type, tok_value in tokenize_pattern(pattern):
         if tok_type == "chars":
@@ -1976,9 +1983,12 @@ def _cached_parse_pattern(pattern: str) -> DateTimePattern:
             if limit and fieldnum not in limit:
                 raise ValueError(f"Invalid length for field: {fieldchar * fieldnum!r}")
             result.append('%%(%s)s' % (fieldchar * fieldnum))
+            fields.append(fieldchar)
         else:
             raise NotImplementedError(f"Unknown token type: {tok_type}")
-    return DateTimePattern(pattern, ''.join(result))
+    parsed = DateTimePattern(pattern, ''.join(result))
+    parsed._field_order = ''.join(fields)
+    return parsed
 
 
 def tokenize_pattern(pattern: str) -> list[tuple[str, str | tuple[str, int]]]:

@@ -1347,3 +1347,32 @@ def test_parse_time_ignores_quoted_field_letters():
     value = time(13, 25, 42)
     formatted = dates.format_time(value, format=pattern, locale='en')
     assert dates.parse_time(formatted, format=pattern) == value
+
+
+def test_parse_time_reuses_cached_field_order(monkeypatch):
+    pattern = "'ms' HH:mm"
+    dates.parse_pattern(pattern)
+
+    def unexpected_tokenization(pattern):
+        pytest.fail(f"Re-tokenized a cached pattern: {pattern!r}")
+
+    monkeypatch.setattr(dates, 'tokenize_pattern', unexpected_tokenization)
+    assert dates.parse_time('ms 13:25', format=pattern) == time(13, 25)
+
+
+def test_parse_time_caches_legacy_pattern_field_order(monkeypatch):
+    # Old pickled locale data (and directly constructed patterns) has no
+    # field-order metadata. Derive it once, rather than on every parse.
+    pattern = dates.DateTimePattern("'start' HH:mm:ss", 'start %(HH)s:%(mm)s:%(ss)s')
+    monkeypatch.setattr(dates, 'get_time_format', lambda **kwargs: pattern)
+    tokenize_pattern = dates.tokenize_pattern
+    calls = []
+
+    def counted_tokenization(value):
+        calls.append(value)
+        return tokenize_pattern(value)
+
+    monkeypatch.setattr(dates, 'tokenize_pattern', counted_tokenization)
+    for _ in range(2):
+        assert dates.parse_time('start 13:25:42') == time(13, 25, 42)
+    assert calls == [pattern.pattern]
