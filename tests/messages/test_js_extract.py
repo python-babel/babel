@@ -67,6 +67,18 @@ msg = _('Bonjour à tous')
     assert messages[0][3] == ['NOTE: hello', 'and bonjour', '  and servus']
 
 
+@pytest.mark.parametrize('comment', [b'/* total for the day */', b'// total for the day'])
+def test_division_after_comment(comment):
+    buf = BytesIO(
+        b'const average = total ' + comment + b'\n'
+        b'    / count;\n'
+        b'const label = gettext("Average");\n'
+        b'const pattern = /avg/;'
+    )
+    messages = list(extract.extract('javascript', buf, extract.DEFAULT_KEYWORDS, [], {}))
+    assert messages == [(3, 'Average', [], None)]
+
+
 def test_ignore_function_definitions():
     buf = BytesIO(b"""\
 function gettext(value) {

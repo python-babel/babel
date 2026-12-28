@@ -204,7 +204,7 @@ def _tokenize(
         # if we don't have a match we don't give up yet, but check for
         # division operators or regular expression literals, based on
         # the status of `may_divide` which is determined by the last
-        # processed non-whitespace token using `_indicates_division`.
+        # processed non-comment, non-whitespace token using `_indicates_division`.
         else:
             if may_divide:
                 match = division_re.match(source, pos)
@@ -220,7 +220,8 @@ def _tokenize(
         token_value = match.group()
         if token_type is not None:
             token = Token(token_type, token_value, lineno)
-            may_divide = _indicates_division(token)
+            if token_type not in ('linecomment', 'multilinecomment'):
+                may_divide = _indicates_division(token)
             yield token
         lineno += len(line_re.findall(token_value))
         pos = match.end()
