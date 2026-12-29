@@ -116,6 +116,16 @@ def test_compound_unit_does_not_replace_meter_with_kilometer(
     ) == expected
 
 
+@pytest.mark.parametrize(
+    ('numerator_unit', 'denominator_unit'),
+    [('mole', 'liter'), ('concentr-mole', 'volume-liter')],
+)
+def test_compound_unit_does_not_replace_mole_with_millimole(numerator_unit, denominator_unit):
+    assert format_compound_unit(
+        5, numerator_unit, denominator_unit=denominator_unit, locale='en',
+    ) == '5 moles per liter'
+
+
 @pytest.mark.parametrize('locale', ['en', 'fi', 'fr'])
 @pytest.mark.parametrize('length', ['long', 'short', 'narrow'])
 @pytest.mark.parametrize('value', [1, 5])
