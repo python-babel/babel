@@ -116,6 +116,17 @@ def test_extended_header_parameters_ignored():
     assert catalog.num_plurals == 2
 
 
+@pytest.mark.parametrize(
+    'keyword',
+    ['msgstr[-1]', 'msgstr[x]', 'msgstr[12', 'msgstr[٠]', 'msgstr[10000000000]'],
+)
+def test_invalid_msgstr_index(keyword):
+    po = f'msgid "foo"\nmsgid_plural "foos"\nmsgstr[0] "Voh"\n{keyword} "Vohs"\n"more"\n'
+    assert pofile.read_po(StringIO(po))['foo'].string == ('Voh', '')
+    with pytest.raises(pofile.PoFileError):
+        pofile.read_po(StringIO(po), abort_invalid=True)
+
+
 def test_read_multiline():
     buf = StringIO(r'''msgid ""
 "Here's some text that\n"
