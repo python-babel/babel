@@ -26,10 +26,13 @@ Please feel free to report vulnerabilities by any method below you feel comforta
 
 * Keep it short: a few sentences describing the issue, the Babel and Python versions tested, and ideally a minimal proof-of-concept script that makes it obvious whether the issue is present (e.g. exits with `1` if vulnerable and `0` if not).
   Prefer a script that generates any input files over attachments.
-* Check whether the issue also reproduces on `master`. If it reproduces on the latest release but not on `master`, it may have been fixed without its security impact being noticed. That's still worth reporting.
+* Check whether the issue also reproduces on `master`.
+  If it reproduces on the latest release but not on `master`, it may have been fixed without its security impact being noticed.
+  That's still worth reporting.
 * Check the [reporting scope](#reporting-scope) and [threat model](#threat-model-stride) below, and reference an applicable threat-model item, if any.
   The list is not exhaustive; a vulnerability does not need to fit an existing item to be reported.
-* An unexpected Python exception on invalid input is not, by itself, evidence of a security vulnerability or denial of service. If your report involves an exception, explain the additional security impact.
+* An unexpected Python exception on invalid input is not, by itself, evidence of a security vulnerability or denial of service.
+  If your report involves an exception, explain the additional security impact.
 * If you used an LLM or other automated tooling to find the issue, you must verify the report yourself before submitting it: that the APIs exist, that the proof of concept runs, and that the impact is real.
   Deduplicate batches, and report one issue per distinct defect rather than one per trigger.
 * A minimal patch is appreciated, but not required.
@@ -77,8 +80,7 @@ The analysis below follows the [STRIDE](https://en.wikipedia.org/wiki/STRIDE_mod
 
 Babel treats the following as trusted inputs:
 
-* The installed package, including code and the locale data files
-  `babel/global.dat` and `babel/locale-data/*.dat`, which are **pickles**.
+* The installed package, including code and the locale data files `babel/global.dat` and `babel/locale-data/*.dat`, which are **pickles**.
 * The process environment (`LANGUAGE`, `LC_*`, `LANG`, `TZ`, `BABEL_PYPROJECT_TOML`) and system timezone configuration.
   `TZ` may name a file, which is then opened and parsed as TZif.
 * Extraction mapping files, `pyproject.toml` in the current working directory (loaded automatically by `pybabel` unless `BABEL_PYPROJECT_TOML=none` is set), installed entry points, and `pybabel` command-line arguments.
@@ -98,7 +100,8 @@ All `babel.checkers` entry points are loaded when `babel.messages.checkers` is i
 Babel honors metadata declared in a PO file's header (such as charset and language).
 `read_po()` with the default `abort_invalid=False` warns for malformed input and carries on with what it could parse.
 
-*Mitigations:* do not derive trust decisions from catalog headers; use `abort_invalid=True` to reject malformed input detected by the PO parser. This does not validate the trustworthiness of the headers or bound resource use (see D-3).
+*Mitigations:* do not derive trust decisions from catalog headers; use `abort_invalid=True` to reject malformed input detected by the PO parser.
+This does not validate the trustworthiness of the headers or bound resource use (see D-3).
 
 ### Tampering
 
@@ -115,14 +118,17 @@ escaping their interpolation arguments instead.
 Built-in checkers run by `pybabel compile` validate plural counts and `%`-style (`python-format`) placeholders, not `str.format` (`python-brace-format`) placeholders,
 and `pybabel compile` still writes the `.mo` file before exiting non-zero on errors.
 
-*Mitigations:* review translations from untrusted contributors like code; verify how your template engine handles translated strings, and escape them for the output context. If translations intentionally contain markup, review or sanitize that markup before treating it as safe.
+*Mitigations:* review translations from untrusted contributors like code; verify how your template engine handles translated strings, and escape them for the output context.
+If translations intentionally contain markup, review or sanitize that markup before treating it as safe.
 
 #### T-2: Output is not escaped, and some input is echoed
 
-Babel returns plain text. Locale data (CLDR) is not HTML-safe by contract.
+Babel returns plain text.
+Locale data (CLDR) is not HTML-safe by contract.
 Some functions such as `get_currency_name()`, `get_currency_symbol()` and `format_currency()` return/embed an unrecognized currency code as-is.
 
-*Mitigations:* escape Babel's output for the context it is rendered in like any other string. Validate currency codes with `babel.numbers.validate_currency()` or `is_currency()` before use.
+*Mitigations:* escape Babel's output for the context it is rendered in like any other string.
+Validate currency codes with `babel.numbers.validate_currency()` or `is_currency()` before use.
 
 #### T-3: Supply chain
 
@@ -141,7 +147,8 @@ PyPI releases are always built in a GitHub Actions CI environment with SLSA buil
 
 Babel does not maintain an audit trail of catalog provenance, changes, or use.
 
-*Mitigations:* audit logging is the integrating application's responsibility. If needed, record who supplied or approved a catalog, which version was deployed, and whether validation succeeded.
+*Mitigations:* audit logging is the integrating application's responsibility.
+If needed, record who supplied or approved a catalog, which version was deployed, and whether validation succeeded.
 
 ### Information Disclosure
 
@@ -149,7 +156,8 @@ Babel does not maintain an audit trail of catalog provenance, changes, or use.
 
 `str.format` allows attribute and item access, so a translation such as `"{user.__class__.__init__.__globals__[SECRET_KEY]}"` can read anything reachable from the arguments passed to it.
 
-*Mitigations:* vet translations. Prefer `%` formatting for translatable strings and when possible pass plain values such as strings and numbers as format arguments.
+*Mitigations:* vet translations.
+Prefer `%` formatting for translatable strings and when possible pass plain values such as strings and numbers as format arguments.
 
 #### I-2: Extraction reads through symlinked files
 
@@ -165,11 +173,14 @@ POT files also contain source paths and line numbers by default, and translator 
 `parse_decimal()` accepts whatever `Decimal` does, including `NaN`, `Infinity`, and exponents such as `1e999999999`.
 A few bytes of input can therefore describe a number that is expensive to process, or fails; input length alone does not bound the cost of processing the number.
 
-Formatting uses the **ambient** `decimal` context. Whether a value raises `decimal.InvalidOperation` depends on the precision, formatting operation, and pattern.
+Formatting uses the **ambient** `decimal` context.
+Whether a value raises `decimal.InvalidOperation` depends on the precision, formatting operation, and pattern.
 For example, with the default precision (28 digits), `format_decimal(Decimal('1e25'), locale='en')` raises, while formatting the same value as USD currency or in scientific notation succeeds.
-Lowering the precision can produce rounded or failing output; raising it can allow larger output. Decimal precision is not a general resource limit.
+Lowering the precision can produce rounded or failing output; raising it can allow larger output.
+Decimal precision is not a general resource limit.
 
-*Mitigations:* reject non-finite values and bound the magnitude (see `Decimal.adjusted()`) of untrusted numbers before formatting. Do not modify the global decimal context in processes that format numbers; use `decimal.localcontext()`.
+*Mitigations:* reject non-finite values and bound the magnitude (see `Decimal.adjusted()`) of untrusted numbers before formatting.
+Do not modify the global decimal context in processes that format numbers; use `decimal.localcontext()`.
 
 #### D-2: Super-linear algorithms
 
@@ -190,7 +201,8 @@ Catalog reading builds the entire catalog in memory and the in-memory size of a 
 
 Bad input may raise unexpected ordinary Python exceptions, not necessarily only the documented ones.
 
-*Mitigations:* catch broadly at the trust boundary. An unexpected exception type is a bug, not a vulnerability by itself.
+*Mitigations:* catch broadly at the trust boundary.
+An unexpected exception type is a bug, not a vulnerability by itself.
 
 ### Elevation of Privilege
 
@@ -213,9 +225,11 @@ Locale identifiers are reduced with `os.path.basename()` (and checked against re
 
 Translation catalogs live in paths like `<dirname>/<locale>/LC_MESSAGES/<domain>.mo`.
 `babel.support.Translations.load()` locates them with the standard library's `gettext.find()`, and the `pybabel` commands build the same paths from their `--locale` and `--domain` options.
-As with `gettext` itself, these names are the caller's responsibility. `Locale` parsing validates identifiers as locales, not as filesystem paths.
+As with `gettext` itself, these names are the caller's responsibility.
+`Locale` parsing validates identifiers as locales, not as filesystem paths.
 
-*Mitigations:* resolve untrusted locale input against an allow-list of identifiers your application supports, and pass the corresponding trusted identifiers to catalog loading and filesystem operations. Never derive `domain` from user input.
+*Mitigations:* resolve untrusted locale input against an allow-list of identifiers your application supports, and pass the corresponding trusted identifiers to catalog loading and filesystem operations.
+Never derive `domain` from user input.
 
 #### E-4: Plural rule compilation
 
