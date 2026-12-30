@@ -78,10 +78,31 @@ def test_encoding_header_read():
 
 
 def test_plural_forms_header_parsed():
-    buf = BytesIO(b'msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=42; plural=(n % 11);\\n"\n')
+    buf = BytesIO(b'msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=11; plural=(n % 11);\\n"\n')
     catalog = pofile.read_po(buf, locale='xx_XX')
     assert catalog.plural_expr == '(n % 11)'
-    assert catalog.num_plurals == 42
+    assert catalog.num_plurals == 11
+
+
+def test_plural_forms_header_capped():
+    buf = StringIO('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=21; plural=(n % 21);\\n"\n')
+    with pytest.warns(UserWarning):
+        catalog = pofile.read_po(buf)
+    assert catalog.plural_forms == 'nplurals=20; plural=(n % 21);'
+
+
+@pytest.mark.parametrize('nplurals', ['abc', '0', '-1'])
+def test_plural_forms_header_invalid(nplurals):
+    buf = StringIO(f'msgid ""\nmsgstr ""\n"Plural-Forms: nplurals={nplurals}; plural=0;\\n"\n')
+    with pytest.warns(UserWarning):
+        catalog = pofile.read_po(buf, locale='ja')
+    assert catalog.plural_forms == Catalog(locale='ja').plural_forms
+
+
+@pytest.mark.filterwarnings('error')
+def test_plural_forms_header_placeholder():
+    buf = StringIO('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\\n"\n')
+    assert pofile.read_po(buf, locale='ja').plural_forms == Catalog(locale='ja').plural_forms
 
 
 def test_extended_header_parameters_ignored():

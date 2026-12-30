@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 import re
+import warnings
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from copy import copy
@@ -40,6 +41,9 @@ __all__ = [
     'Message',
     'TranslationError',
 ]
+
+# Far above any real language (CLDR has at most 6 plural categories).
+_MAX_NUM_PLURALS = 20
 
 
 def get_close_matches(word, possibilities, n=3, cutoff=0.6):
@@ -361,6 +365,26 @@ def parse_separated_header(value: str) -> dict[str, str]:
     return {name: param for name, param in m.get_params() if isinstance(param, str)}
 
 
+def _parse_num_plurals(value: str) -> int | None:
+    """Parse an `nplurals` value, returning `None` if it is unusable."""
+    if value == 'INTEGER':  # The placeholder in gettext's templates.
+        return None
+    try:
+        num_plurals = int(value)
+    except ValueError:
+        num_plurals = 0
+    if num_plurals < 1:
+        warnings.warn(f"Ignoring Plural-Forms with invalid nplurals={value}", stacklevel=2)
+        return None
+    if num_plurals > _MAX_NUM_PLURALS:
+        warnings.warn(
+            f"Unlikely plural count nplurals={value}, capping to {_MAX_NUM_PLURALS}",
+            stacklevel=2,
+        )
+        return _MAX_NUM_PLURALS
+    return num_plurals
+
+
 def _force_text(s: str | bytes, encoding: str = 'utf-8', errors: str = 'strict') -> str:
     if isinstance(s, str):
         return s
@@ -606,8 +630,10 @@ class Catalog:
                     self.charset = charset
             elif name == 'plural-forms':
                 params = parse_separated_header(f" ;{value}")
-                self._num_plurals = int(params.get('nplurals', 2))
-                self._plural_expr = params.get('plural', '(n != 1)')
+                num_plurals = _parse_num_plurals(params.get('nplurals', '2'))
+                if num_plurals is not None:
+                    self._num_plurals = num_plurals
+                    self._plural_expr = params.get('plural', '(n != 1)')
             elif name == 'pot-creation-date':
                 # Keep last value instead of crashing on blank values
                 if value.strip():
