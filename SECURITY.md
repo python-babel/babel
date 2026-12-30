@@ -79,9 +79,9 @@ Babel treats the following as trusted inputs:
 
 * The installed package, including code and the locale data files
   `babel/global.dat` and `babel/locale-data/*.dat`, which are **pickles**.
-* The process environment (`LANGUAGE`, `LC_*`, `LANG`, `TZ`) and system timezone configuration.
+* The process environment (`LANGUAGE`, `LC_*`, `LANG`, `TZ`, `BABEL_PYPROJECT_TOML`) and system timezone configuration.
   `TZ` may name a file, which is then opened and parsed as TZif.
-* Extraction mapping files, installed entry points, and `pybabel` command-line arguments.
+* Extraction mapping files, `pyproject.toml` in the current working directory (loaded automatically by `pybabel` unless `BABEL_PYPROJECT_TOML=none` is set), installed entry points, and `pybabel` command-line arguments.
 * Patterns and format strings passed to the formatting functions.
 
 ### Spoofing
@@ -112,6 +112,9 @@ Template autoescaping does not necessarily escape translations themselves.
 For example, Jinja's `{% trans %}` blocks and [new-style gettext calls](https://jinja.palletsprojects.com/en/stable/extensions/#new-style-gettext) treat translated strings as safe markup,
 escaping their interpolation arguments instead.
 
+Built-in checkers run by `pybabel compile` validate plural counts and `%`-style (`python-format`) placeholders, not `str.format` (`python-brace-format`) placeholders,
+and `pybabel compile` still writes the `.mo` file before exiting non-zero on errors.
+
 *Mitigations:* review translations from untrusted contributors like code; verify how your template engine handles translated strings, and escape them for the output context. If translations intentionally contain markup, review or sanitize that markup before treating it as safe.
 
 #### T-2: Output is not escaped, and some input is echoed
@@ -125,10 +128,10 @@ Some functions such as `get_currency_name()`, `get_currency_symbol()` and `forma
 
 Locale data is generated from CLDR at build time and shipped as pickles.
 
-The CLDR import scripts are maintainer tooling and never run during `pip install`; the CLDR archive is fetched over HTTPS and verified against a pinned digest before extraction.
+The CLDR import scripts are maintainer tooling and never run during `pip install`; the CLDR archives are fetched over HTTPS and verified against pinned digests before extraction.
 
 A compromised release or a writable `site-packages` means arbitrary code execution as soon as Babel is imported or loads locale data.
-PyPI releases are always built in a GitHub Actions CI environment and published via PyPI Trusted Publishing.
+PyPI releases are always built in a GitHub Actions CI environment with SLSA build provenance attestations and published via PyPI Trusted Publishing.
 
 *Mitigations:* pin with hash verification; keep `site-packages` read-only for the application user.
 
@@ -194,9 +197,10 @@ Bad input may raise unexpected ordinary Python exceptions, not necessarily only 
 #### E-1: Mapping files and entry points are executable configuration
 
 An extraction method of the form `package.module:function` (or `package.module.function`) in a mapping file is imported and called, and named methods are loaded from installed entry points (S-1).
+`pybabel` also automatically reads `pyproject.toml` from the current working directory unless `BABEL_PYPROJECT_TOML=none` is set, which can supply options including `mapping_file`.
 Processing a repository's `babel.cfg`, `pyproject.toml` or `setup.py` is equivalent to running code from that repository or from anything importable in the environment.
 
-*Mitigations:* never run `pybabel extract` with a mapping file you have not reviewed; for untrusted trees, supply your own mapping and run in a sandbox without network or secrets (see also D-2, D-3, I-2).
+*Mitigations:* never run `pybabel` against an unreviewed `babel.cfg` or `pyproject.toml`; for untrusted trees, set `BABEL_PYPROJECT_TOML=none` (or run from outside the tree), supply your own mapping, and run in a sandbox without network or secrets (see also D-2, D-3, I-2).
 
 #### E-2: Locale data is pickled
 
