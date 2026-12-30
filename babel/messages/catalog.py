@@ -357,7 +357,8 @@ def parse_separated_header(value: str) -> dict[str, str]:
 
     m = Message()
     m['content-type'] = value
-    return dict(m.get_params())
+    # RFC 2231 extended parameters (`name*=...`) are parsed as tuples; gettext doesn't support them.
+    return {name: param for name, param in m.get_params() if isinstance(param, str)}
 
 
 def _force_text(s: str | bytes, encoding: str = 'utf-8', errors: str = 'strict') -> str:

@@ -84,6 +84,17 @@ def test_plural_forms_header_parsed():
     assert catalog.num_plurals == 42
 
 
+def test_extended_header_parameters_ignored():
+    buf = StringIO(
+        'msgid ""\nmsgstr ""\n'
+        '"Content-Type: text/plain; charset*=utf-8\'\'latin-1\\n"\n'
+        '"Plural-Forms: nplurals*=utf-8\'\'3; plural=(n != 1);\\n"\n',
+    )
+    catalog = pofile.read_po(buf)
+    assert catalog.charset == 'utf-8'
+    assert catalog.num_plurals == 2
+
+
 def test_read_multiline():
     buf = StringIO(r'''msgid ""
 "Here's some text that\n"
