@@ -16,6 +16,7 @@ import re
 import shlex
 from functools import partial
 from io import BytesIO, StringIO
+from pathlib import Path
 
 import pytest
 
@@ -184,6 +185,17 @@ def configure_cli_command(cmdline: str | list[str]):
     cli = CommandLineInterface()
     cmdinst = cli._configure_command(cmdname=args[0], argv=args[1:])
     return cmdinst
+
+
+def test_documented_default_keywords(monkeypatch):
+    monkeypatch.setenv("BABEL_PYPROJECT_TOML", "none")
+    # cmdline.rst includes this file verbatim as the equivalent CLI options.
+    example = Path(__file__).resolve().parents[3] / "docs" / "default-extraction-keywords.txt"
+    options = shlex.split(example.read_text(encoding="utf-8"))
+    command = ["extract", "-o", "messages.pot", "."]
+    default = configure_cli_command(command)
+    documented = configure_cli_command([*command, "--no-default-keywords", *options])
+    assert documented.keywords == default.keywords
 
 
 @pytest.mark.parametrize("split", [False, True])

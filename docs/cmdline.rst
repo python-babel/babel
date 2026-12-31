@@ -183,18 +183,10 @@ The meaning of ``--keyword`` values is as follows:
   whether it takes one or two arguments, you can pass
   ``--keyword=foo:1,1t --keyword=foo:1c,2,2t``.
 
-The default keywords are equivalent to passing ::
+The default keywords are equivalent to passing:
 
-  --keyword=_
-  --keyword=gettext
-  --keyword=ngettext:1,2
-  --keyword=ugettext
-  --keyword=ungettext:1,2
-  --keyword=dgettext:2
-  --keyword=dngettext:2,3
-  --keyword=N_
-  --keyword=pgettext:1c,2
-  --keyword=npgettext:1c,2,3
+.. include:: default-extraction-keywords.txt
+   :literal:
 
 
 
