@@ -16,6 +16,7 @@ from __future__ import annotations
 import gettext
 import locale
 import os
+import sys
 from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING, Any, Callable, Literal
 
@@ -448,6 +449,10 @@ class NullTranslations(gettext.NullTranslations):
         self.files = list(filter(None, [getattr(fp, 'name', None)]))
         self.domain = self.DEFAULT_DOMAIN
         self._domains: dict[str, NullTranslations] = {}
+        self._plural_rules: dict[str, Callable[[float | Decimal], int]] = {}
+
+    def _plural_key(self, message: str, num: int) -> tuple[str, int]:
+        return message, self._plural_rules.get(message, self.plural)(num)
 
     def dgettext(self, domain: str, message: str) -> str:
         """Like ``gettext()``, but look the message up in the specified
@@ -524,7 +529,7 @@ class NullTranslations(gettext.NullTranslations):
         missing = object()
         tmsg = self._catalog.get(ctxt_msg_id, missing)
         if tmsg is missing:
-            tmsg = self._catalog.get((ctxt_msg_id, self.plural(1)), missing)
+            tmsg = self._catalog.get(self._plural_key(ctxt_msg_id, 1), missing)
         if tmsg is not missing:
             return tmsg
         if self._fallback:
@@ -560,7 +565,7 @@ class NullTranslations(gettext.NullTranslations):
         """
         ctxt_msg_id = self.CONTEXT_ENCODING % (context, singular)
         try:
-            tmsg = self._catalog[(ctxt_msg_id, self.plural(num))]
+            tmsg = self._catalog[self._plural_key(ctxt_msg_id, num)]
             return tmsg
         except KeyError:
             if self._fallback:
@@ -584,7 +589,7 @@ class NullTranslations(gettext.NullTranslations):
         )
         ctxt_msg_id = self.CONTEXT_ENCODING % (context, singular)
         try:
-            tmsg = self._catalog[(ctxt_msg_id, self.plural(num))]
+            tmsg = self._catalog[self._plural_key(ctxt_msg_id, num)]
             encoding = getattr(self, "_output_charset", None) or locale.getpreferredencoding()
             return tmsg.encode(encoding)
         except KeyError:
@@ -625,7 +630,7 @@ class NullTranslations(gettext.NullTranslations):
         """
         ctxt_message_id = self.CONTEXT_ENCODING % (context, singular)
         try:
-            tmsg = self._catalog[(ctxt_message_id, self.plural(num))]
+            tmsg = self._catalog[self._plural_key(ctxt_message_id, num)]
         except KeyError:
             if self._fallback:
                 return self._fallback.unpgettext(context, singular, plural, num)
@@ -705,8 +710,27 @@ class Translations(NullTranslations, gettext.GNUTranslations):
         super().__init__(fp=fp)
         self.domain = domain or self.DEFAULT_DOMAIN
 
-    ugettext = gettext.GNUTranslations.gettext
-    ungettext = gettext.GNUTranslations.ngettext
+    # Keep the gettext signatures and fallbacks, but select the plural index
+    # using the rule of the catalog that supplied this message.
+    def gettext(self, message):
+        # Only Python 3.11+ also looks for the singular form of a plural entry.
+        if sys.version_info < (3, 11) or message not in self._plural_rules:
+            return super().gettext(message)
+        tmsg = self._catalog.get(message)
+        if tmsg is None:
+            tmsg = self._catalog.get(self._plural_key(message, 1))
+        if tmsg is None:
+            return gettext.NullTranslations.gettext(self, message)
+        return tmsg
+
+    def ngettext(self, msgid1, msgid2, n):
+        try:
+            return self._catalog[self._plural_key(msgid1, n)]
+        except KeyError:
+            return gettext.NullTranslations.ngettext(self, msgid1, msgid2, n)
+
+    ugettext = gettext
+    ungettext = ngettext
 
     @classmethod
     def load(
@@ -765,12 +789,22 @@ class Translations(NullTranslations, gettext.GNUTranslations):
         """Merge the given translations into the catalog.
 
         Message translations in the specified catalog override any messages
-        with the same identifier in the existing catalog.
+        with the same identifier in the existing catalog. Plural messages
+        retain the plural rule of the catalog that supplied them.
 
         :param translations: the `Translations` instance with the messages to
                              merge
         """
         if isinstance(translations, gettext.GNUTranslations):
+            rules = (
+                translations._plural_rules if isinstance(translations, Translations) else {}
+            )
+            for key in translations._catalog:
+                # GNUTranslations stores a tuple per form, starting at index 0.
+                # The message identifier already includes its context, if any.
+                if isinstance(key, tuple) and key[1] == 0:
+                    message = key[0]
+                    self._plural_rules[message] = rules.get(message, translations.plural)
             self._catalog.update(translations._catalog)
             if isinstance(translations, Translations):
                 self.files.extend(translations.files)
