@@ -271,12 +271,16 @@ class PoFileParser:
 
         if keyword == 'msgstr' or keyword.startswith('msgstr['):
             self.in_msgid = False
-            self.in_msgstr = True
-            kwarg, has_bracket, idxarg = keyword.partition('[')
-            idx = int(idxarg[:-1]) if has_bracket else 0
-            s = _NormalizedString(arg) if arg != '""' else _NormalizedString()
-            self.translations.append([idx, s])
-            return
+            _, has_bracket, idxarg = keyword.partition('[')
+            if has_bracket:
+                idx = idxarg[:-1] if idxarg.endswith(']') else ''
+            else:
+                idx = '0'
+            self.in_msgstr = len(idx) <= 10 and idx.isascii() and idx.isdecimal()
+            if self.in_msgstr:
+                s = _NormalizedString(arg) if arg != '""' else _NormalizedString()
+                self.translations.append([int(idx), s])
+                return
 
         self._invalid_pofile(line, lineno, "Unknown or misformatted keyword")
 
