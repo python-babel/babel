@@ -11,7 +11,7 @@
 # history and logs, available at https://github.com/python-babel/babel/commits/master/.
 
 import calendar
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
 
@@ -676,6 +676,46 @@ def test_format_time(timezone_getter):
 
         us_east = dates.format_time(t, format='full', tzinfo=eastern, locale='en_US')
         assert us_east == '3:30:00\u202fPM Eastern Standard Time'
+
+
+def test_format_time_with_tz_aware_time():
+    # Regression test for #545: an aware time is converted to the requested
+    # timezone instead of being relabeled with it.
+    assert dates.format_time(
+        time(12, 0, tzinfo=timezone(timedelta(hours=2))),
+        "HH:mm",
+        tzinfo=timezone.utc,
+        locale="en_US",
+    ) == "10:00"
+
+    # Without a target timezone the wall time is left as-is.
+    assert dates.format_time(
+        time(12, 0, tzinfo=timezone(timedelta(hours=2))),
+        "HH:mm",
+        locale="en_US",
+    ) == "12:00"
+
+    # Naive times keep their wall time; the tzinfo only provides the label.
+    assert dates.format_time(
+        time(12, 0),
+        "HH:mm",
+        tzinfo=timezone.utc,
+        locale="en_US",
+    ) == "12:00"
+
+
+def test_format_time_with_tz_aware_time_and_dst():
+    pytz = pytest.importorskip("pytz")
+    with freeze_time("2023-01-01"):
+        paris = pytz.timezone("Europe/Paris")
+        eastern = pytz.timezone("US/Eastern")
+        paris_time = _localize(paris, datetime(2023, 1, 1, 15, 30)).timetz()
+        assert dates.format_time(
+            paris_time,
+            "HH:mm",
+            tzinfo=eastern,
+            locale="en_US",
+        ) == "09:30"
 
 
 def test_format_skeleton(timezone_getter):

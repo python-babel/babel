@@ -204,7 +204,8 @@ def _get_time(
     elif isinstance(time, (int, float)):
         time = datetime.datetime.fromtimestamp(time, UTC)
 
-    if time.tzinfo is None:
+    time_had_tzinfo = time.tzinfo is not None
+    if not time_had_tzinfo:
         time = time.replace(tzinfo=UTC)
 
     if isinstance(time, datetime.datetime):
@@ -214,7 +215,17 @@ def _get_time(
                 time = tzinfo.normalize(time)
         time = time.timetz()
     elif tzinfo is not None:
-        time = time.replace(tzinfo=tzinfo)
+        if time_had_tzinfo:
+            # ``datetime.time`` has no ``astimezone``, and converting between
+            # time zones needs a date to resolve DST.  Anchor the wall time to
+            # today's date and convert that, mirroring the ``datetime`` branch.
+            anchored = datetime.datetime.combine(datetime.date.today(), time)
+            converted = anchored.astimezone(tzinfo)
+            if hasattr(tzinfo, 'normalize'):  # pytz
+                converted = tzinfo.normalize(converted)
+            time = converted.timetz()
+        else:
+            time = time.replace(tzinfo=tzinfo)
     return time
 
 
@@ -908,12 +919,11 @@ def format_time(
     ``datetime`` is "naive" (i.e. it has no associated timezone information),
     it is assumed to be in UTC.
 
-    These timezone calculations are **not** performed if the value is of type
-    ``datetime.time``, as without date information there's no way to determine
-    what a given time would translate to in a different timezone without
-    information about whether daylight savings time is in effect or not. This
-    means that time values are left as-is, and the value of the `tzinfo`
-    parameter is only used to display the timezone name if needed:
+    ``datetime.time`` values carry no date, which is needed to know whether
+    daylight saving time applies. If the value is already tz-aware, it is
+    converted using the current date as the reference. A naive ``datetime.time``
+    is left as-is, and the value of the `tzinfo` parameter is only used to
+    display the timezone name if needed:
 
     >>> t = time(15, 30)
     >>> format_time(t, format='full', tzinfo=get_timezone('Europe/Paris'),
