@@ -555,6 +555,20 @@ def test_parse_number_group_separator_can_be_any_space(string):
     assert numbers.parse_number(string, locale='fr') == 1099
 
 
+@pytest.mark.parametrize(
+    'string',
+    [
+        '1\u202f099 000',
+        '1 099\u202f000',
+        '1\xa0099 000',
+        '1 099\xa0000',
+    ],
+)
+def test_parse_number_group_separator_mixed_spaces(string):
+    # The locale's own grouping space mixed with other spaces still parses.
+    assert numbers.parse_number(string, locale='fr') == 1099000
+
+
 def test_parse_decimal():
     assert numbers.parse_decimal('1,099.98', locale='en_US') == decimal.Decimal('1099.98')
     assert numbers.parse_decimal('1.099,98', locale='de') == decimal.Decimal('1099.98')
@@ -575,6 +589,45 @@ def test_parse_decimal():
 )
 def test_parse_decimal_group_separator_can_be_any_space(string):
     assert decimal.Decimal('1099.98') == numbers.parse_decimal(string, locale='fr')
+
+
+@pytest.mark.parametrize(
+    'string',
+    [
+        '1\u202f099 000,98',
+        '1 099\u202f000,98',
+        '1\xa0099 000,98',
+    ],
+)
+def test_parse_decimal_group_separator_mixed_spaces(string):
+    assert decimal.Decimal('1099000.98') == numbers.parse_decimal(string, locale='fr')
+
+
+def test_parse_decimal_strict_mixed_spaces():
+    # Space identity is forgiven in strict mode, grouping positions are not.
+    assert decimal.Decimal('1099.98') == numbers.parse_decimal('1 099,98', locale='fr', strict=True)
+    with pytest.raises(numbers.NumberFormatError, match='is not a properly formatted decimal number'):
+        numbers.parse_decimal('10 99,98', locale='fr', strict=True)
+
+
+@pytest.mark.parametrize(
+    'string',
+    [
+        '1099,98 ',
+        ' 1099,98',
+        '\xa01099,98\xa0',
+        # A space next to other padding whitespace is still padding,
+        # not a grouping separator.
+        '1099,98 \t',
+        '\t1099,98',
+        '1099,98\t ',
+        ' \t1099,98\t ',
+    ],
+)
+def test_parse_decimal_strict_outer_whitespace(string):
+    # Leading/trailing whitespace is outer padding, not a grouping
+    # separator, so it does not trigger the strict grouping check.
+    assert decimal.Decimal('1099.98') == numbers.parse_decimal(string, locale='fr', strict=True)
 
 
 def test_parse_grouping():
