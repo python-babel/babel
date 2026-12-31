@@ -100,6 +100,12 @@ def test_negotiate_locale():
     assert core.negotiate_locale(['de_DE', 'en_US'], ['de_de', 'de_at']) == 'de_DE'
     assert core.negotiate_locale(['ja', 'en_US'], ['ja_JP', 'en_US']) == 'ja_JP'
     assert core.negotiate_locale(['no', 'sv'], ['nb_NO', 'sv_SE']) == 'nb_NO'
+    # Subtags are dropped one at a time, not straight to the bare language.
+    assert core.negotiate_locale(['zh_Hant_TW'], ['zh_Hant', 'en']) == 'zh_Hant'
+    assert core.negotiate_locale(['zh_Hant_TW'], ['zh', 'en']) == 'zh'
+    assert core.negotiate_locale(['en_US_POSIX'], ['en_US', 'en']) == 'en_US'
+    assert core.negotiate_locale(['de_DE@euro'], ['de_DE', 'de']) == 'de_DE'
+    assert core.negotiate_locale(['zh-Hant-TW'], ['zh-Hant', 'en'], sep='-') == 'zh-Hant'
 
 
 def test_parse_locale():

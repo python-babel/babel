@@ -1225,6 +1225,14 @@ def negotiate_locale(
     >>> negotiate_locale(['de_DE', 'en_US'], ['en', 'de'])
     'de'
 
+    If no exact match is available, subtags are dropped one at a time,
+    so a script or variant can still match before the bare language:
+
+    >>> negotiate_locale(['zh_Hant_TW'], ['zh_Hant', 'en'])
+    'zh_Hant'
+    >>> negotiate_locale(['en_US_POSIX'], ['en_US', 'en'])
+    'en_US'
+
     Case is ignored by the algorithm, the result uses the case of the preferred
     locale identifier:
 
@@ -1274,9 +1282,16 @@ def negotiate_locale(
                 alias = alias.replace('_', sep)
                 if alias.lower() in available:
                     return alias
-        parts = locale.split(sep)
-        if len(parts) > 1 and parts[0].lower() in available:
-            return parts[0]
+        # Fall back by progressively dropping subtags, so that e.g.
+        # 'zh_Hant_TW' can match 'zh_Hant' before plain 'zh', and
+        # 'en_US_POSIX' can match 'en_US' before plain 'en'. A trailing
+        # '@modifier' (as in 'de_DE@euro') is dropped first, so that
+        # 'de_DE' can match as well.
+        parts = locale.split('@', 1)[0].split(sep)
+        for end in range(len(parts), 0, -1):
+            candidate = sep.join(parts[:end])
+            if candidate.lower() in available:
+                return candidate
     return None
 
 
