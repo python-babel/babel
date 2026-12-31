@@ -1,8 +1,28 @@
+from decimal import Decimal
 from functools import partial
 
 import pytest
 
 from babel.units import _DEPRECATED_UNIT_IDS, format_unit, get_unit_name
+
+
+@pytest.mark.parametrize(
+    ('value', 'pattern', 'locale', 'expected'),
+    [
+        (1.04, '#', 'en', '1 meter'),
+        (1, '@@', 'en', '1.0 meters'),
+        (1.04, '@', 'en', '1 meter'),
+        (2.04, '@', 'cs', '2 metry'),
+        (0.96, '#', 'en', '1 meter'),
+        (Decimal('-1.04'), '0.#', 'en', '-1 meter'),
+        (1, '0.0#', 'en', '1.0 meters'),
+        (1.24, '0.0#', 'en', '1.24 meters'),
+        (1.0004, None, 'en', '1 meter'),
+        (2.1, '0', 'cs', '2 metry'),
+    ],
+)
+def test_format_unit_plural_after_rounding(value, pattern, locale, expected):
+    assert format_unit(value, 'length-meter', format=pattern, locale=locale) == expected
 
 
 # New units in CLDR 46

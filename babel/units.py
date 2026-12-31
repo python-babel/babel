@@ -5,7 +5,14 @@ import warnings
 from typing import Literal
 
 from babel.core import Locale
-from babel.numbers import LC_NUMERIC, format_decimal
+from babel.numbers import (
+    LC_NUMERIC,
+    NumberPattern,
+    format_decimal,
+    get_decimal_precision,
+    get_decimal_quantum,
+    parse_pattern,
+)
 
 _DEPRECATED_UNIT_IDS: dict[str, str] = {
     # Unit IDs deprecated in CLDR 48
@@ -97,6 +104,33 @@ def _find_unit_pattern(unit_id: str, locale: Locale | str | None = None) -> str 
     return None
 
 
+def _plural_value(
+    value: float | decimal.Decimal,
+    pattern: NumberPattern,
+) -> float | decimal.Decimal:
+    """Apply the visible fraction precision of an ordinary decimal pattern."""
+    if pattern.exp_prec:
+        return value
+
+    number = decimal.Decimal(str(value))
+    if not number.is_finite():
+        return value
+
+    if '@' in pattern.pattern:
+        scaled = abs(number.scaleb(pattern.scale)).normalize()
+        return decimal.Decimal(pattern._format_significant(scaled, *pattern.int_prec))
+
+    minimum, maximum = pattern.frac_prec
+    rounded = abs(number.scaleb(pattern.scale)).quantize(get_decimal_quantum(maximum))
+    # Only optional trailing zeros disappear from the displayed number.
+    # For example, English distinguishes "1 meter" from "1.0 meters".
+    if minimum == maximum:
+        return rounded
+    if minimum and get_decimal_precision(rounded) < minimum:
+        return rounded.quantize(get_decimal_quantum(minimum))
+    return rounded.normalize()
+
+
 def format_unit(
     value: str | float | decimal.Decimal,
     measurement_unit: str,
@@ -123,6 +157,10 @@ def format_unit(
     '1٬234٫5 كيلوغرام'
 
     Number formats may be overridden with the ``format`` parameter.
+    For decimal and significant-digit patterns, plural forms follow the rounded value.
+
+    >>> format_unit(1.04, 'length-meter', format='0', locale='en')
+    '1 meter'
 
     >>> import decimal
     >>> format_unit(decimal.Decimal("-42.774"), 'temperature-celsius', 'short', format='#.0', locale='fr')
@@ -167,13 +205,13 @@ def format_unit(
         formatted_value = value
         plural_form = "one"
     else:
-        formatted_value = format_decimal(
+        pattern = parse_pattern(locale.decimal_formats[None] if format is None else format)
+        formatted_value = pattern.apply(
             value,
-            format,
             locale,
             numbering_system=numbering_system,
         )
-        plural_form = locale.plural_form(value)
+        plural_form = locale.plural_form(_plural_value(value, pattern))
 
     length_patterns = locale._data["unit_patterns"][q_unit].get(length, {})  # resolves aliases
     # Fall back from the correct plural form to "other"
