@@ -374,6 +374,49 @@ def test_extract_ignore_dirs(monkeypatch, capsys, tmp_path, with_underscore_igno
     assert ('_hidden_by_default' in pot_content) != with_underscore_ignore
 
 
+@pytest.mark.parametrize(
+    ("arg", "expected"),
+    [
+        (None, []),
+        (".venv build", [".venv", "build"]),
+        ([".venv build"], [".venv", "build"]),
+        ([".venv", "build"], [".venv", "build"]),
+        ('"Other Project" build', ["Other Project", "build"]),
+        ("'Other Project'", ["Other Project"]),
+        ([r"Other\ Project"], ["Other Project"]),
+        # Unbalanced quoting falls back to plain whitespace splitting:
+        ("it's build", ["it's", "build"]),
+    ],
+)
+def test_parse_ignore_dirs(arg, expected):
+    assert frontend._parse_ignore_dirs(arg) == expected
+
+
+def test_extract_ignore_dirs_with_spaces(monkeypatch, tmp_path):
+    """
+    A directory whose name contains a space can be ignored by quoting
+    its pattern; plain space-separated patterns keep working too.
+    """
+    (tmp_path / "Other Project").mkdir()
+    (tmp_path / "Other Project" / "other.py").write_text('x = _("in other")\n')
+    (tmp_path / "build").mkdir()
+    (tmp_path / "build" / "b.py").write_text('x = _("in build")\n')
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "a.py").write_text('x = _("in app")\n')
+
+    monkeypatch.chdir(tmp_path)
+    pot_file = tmp_path / 'temp.pot'
+    cmdinst = configure_cli_command(
+        f"""extract . -o '{pot_file}' --ignore-dirs='"Other Project" build'""",
+    )
+    assert isinstance(cmdinst, ExtractMessages)
+    cmdinst.run()
+    pot_content = pot_file.read_text()
+    assert 'in other' not in pot_content
+    assert 'in build' not in pot_content
+    assert 'in app' in pot_content
+
+
 def test_extract_header_comment(monkeypatch, tmp_path):
     pot_file = tmp_path / 'temp.pot'
     monkeypatch.chdir(project_dir)
