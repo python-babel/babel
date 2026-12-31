@@ -229,6 +229,8 @@ def test_plural_form_property():
     assert Locale('en').plural_form(0) == 'other'
     assert Locale('fr').plural_form(0) == 'one'
     assert Locale('ru').plural_form(100) == 'many'
+    assert Locale('pt', 'PT').plural_form(0) == 'other'
+    assert Locale('pt', 'AO').plural_form(0) == 'one'
 
 
 def test_locale_provides_access_to_cldr_locale_data():
