@@ -1645,16 +1645,15 @@ class DateTimeFormat:
 
     def format_year(self, char: str, num: int) -> str:
         value = self.value.year
-        if char.isupper():
+        if char == 'Y':
             month = self.value.month
             if month == 1 and self.value.day < 7 and self.get_week_of_year() >= 52:
                 value -= 1
             elif month == 12 and self.value.day > 25 and self.get_week_of_year() <= 2:
                 value += 1
-        year = self.format(value, num)
-        if num == 2:
-            year = year[-2:]
-        return year
+        if num == 2 and char != 'u':  # "uu" is a minimum width, not a truncation
+            return self.format(value, num)[-2:]
+        return self.format(value, num)
 
     def format_quarter(self, char: str, num: int) -> str:
         quarter = (self.value.month - 1) // 3 + 1
