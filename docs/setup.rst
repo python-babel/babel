@@ -208,7 +208,7 @@ underscore characters instead of dashes, for example:
 This would be equivalent to invoking the command from the command-line as
 follows::
 
-    $ setup.py extract_messages -k _ -k gettext -k ngettext -F mapping.cfg -w 80
+    $ setup.py extract_messages -k "_ gettext ngettext" -F mapping.cfg -w 80
 
 Any path names are interpreted relative to the location of the ``setup.py``
 file. For boolean options, use "true" or "false" values.
