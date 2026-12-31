@@ -438,6 +438,16 @@ def _find_extractor(name: str):
     return None
 
 
+def _is_jinja2_extractor(method: _ExtractionMethod, func: Callable) -> bool:
+    """Check whether the resolved extractor is Jinja2's ``babel_extract``."""
+    if method == 'jinja2':
+        return True
+    return (
+        getattr(func, '__module__', None) == 'jinja2.ext'
+        and getattr(func, '__name__', None) == 'babel_extract'
+    )
+
+
 def extract(
     method: _ExtractionMethod,
     fileobj: _FileObj,
@@ -504,7 +514,41 @@ def extract(
     if func is None:
         raise ValueError(f"Unknown extraction method {method!r}")
 
-    results = func(fileobj, keywords.keys(), comment_tags, options=options or {})
+    options = dict(options or {})
+
+    # Jinja2's extractor silently swallows template syntax errors unless
+    # its ``silent`` option is set to false, so every message in a template
+    # that fails to parse (for instance one using ``{% do %}`` without the
+    # ``jinja2.ext.do`` extension being configured) vanishes without any
+    # indication that something went wrong.  When the user has not
+    # configured ``silent`` at all, ask Jinja2 to surface syntax errors so
+    # they can be reported as a warning instead of dropping the file's
+    # messages silently.  An explicit ``silent = true`` keeps the old
+    # silent behaviour, and ``silent = false`` keeps raising the error.
+    warn_on_jinja2_syntax_error = (
+        _is_jinja2_extractor(method, func) and 'silent' not in options
+    )
+    if warn_on_jinja2_syntax_error:
+        options['silent'] = 'false'
+
+    results = func(fileobj, keywords.keys(), comment_tags, options=options)
+
+    if warn_on_jinja2_syntax_error:
+        from jinja2.exceptions import TemplateSyntaxError
+
+        try:
+            results = list(results)
+        except TemplateSyntaxError as exc:
+            filename = getattr(fileobj, 'name', None) or '(unknown)'
+            sys.stderr.write(
+                f"{filename}: warning: Jinja2 template could not be parsed, "
+                f"so no messages were extracted from it: {exc}\n"
+                "If the template uses Jinja2 extensions (such as {% do %}), "
+                "configure them for extraction (e.g. 'extensions = jinja2.ext.do'); "
+                "set 'silent = true' to suppress this warning or "
+                "'silent = false' to make syntax errors fatal.\n",
+            )
+            return
 
     for lineno, funcname, messages, comments in results:
         if not isinstance(messages, (list, tuple)):
