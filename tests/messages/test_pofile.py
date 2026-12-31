@@ -132,6 +132,14 @@ msgstr "Spalte1\vSpalte2"
     assert catalog.get('col1\vcol2').string == 'Spalte1\vSpalte2'
 
 
+@pytest.mark.parametrize('separator', ['\v', '\f', '\x85', '\u2028', '\u2029'])
+@pytest.mark.parametrize('newline', ['\n', '\r\n'])
+def test_denormalize_preserves_embedded_separators(separator, newline):
+    text = f'first{separator}second'
+    normalized = pofile.normalize(text).replace('\n', newline)
+    assert pofile.denormalize(normalized) == text
+
+
 def test_denormalize_on_msgstr_without_empty_first_line():
     # handle irregular multi-line msgstr (no "" as first line)
     # gracefully (#171)
