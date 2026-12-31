@@ -13,6 +13,7 @@ from babel.messages.extract import (
 )
 from babel.messages.mofile import read_mo
 from babel.messages.pofile import read_po
+from babel.util import pathmatch
 from tests.benchmarks.helpers import build_catalog, dump_mo, dump_po
 
 MESSAGE_COUNT = 100
@@ -98,6 +99,11 @@ def test_read_mo(benchmark, mo_bytes):
     # Fuzzy messages are not written to the MO, so this catalog is smaller.
     catalog = benchmark(lambda: read_mo(io.BytesIO(mo_bytes)))
     assert catalog.get("Message number 42").string == "Viesti numero 42"
+
+
+def test_pathmatch_nested_miss(benchmark):
+    filename = 'app/browser/servers/databases/schemas/tables/columns/tests/pg/16/query.sql'
+    assert not benchmark(pathmatch, '**/templates/**.html', filename)
 
 
 def test_extract_python(benchmark):
