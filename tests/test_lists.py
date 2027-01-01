@@ -22,6 +22,17 @@ def test_format_list(list, locale, expected):
     assert lists.format_list(list, locale=locale) == expected
 
 
+@pytest.mark.parametrize(
+    ('style', 'expected'),
+    [
+        ('standard-narrow', 'apples, pears, plums'),
+        ('or-narrow', 'apples, pears, or plums'),
+    ],
+)
+def test_format_list_narrow_styles(style, expected):
+    assert lists.format_list(['apples', 'pears', 'plums'], style=style, locale='en') == expected
+
+
 def test_format_list_error():
     with pytest.raises(ValueError):
         lists.format_list(['a', 'b', 'c'], style='orange', locale='en')
