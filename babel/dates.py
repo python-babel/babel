@@ -1468,6 +1468,8 @@ def parse_time(
     datetime.time(15, 30)
     >>> parse_time('15:30:00', format='H:mm:ss')
     datetime.time(15, 30)
+    >>> parse_time('9:10 p.m.', locale='es_US', format='short')
+    datetime.time(21, 10)
 
     :param string: the string containing the time
     :param locale: a `Locale` object or a locale identifier. Defaults to the system time locale.
@@ -1500,29 +1502,79 @@ def parse_time(
 
     # TODO: support time zones
 
-    # Check if the format specifies a period to be used;
-    # if it does, convert the hour from the 12-hour clock, on which
-    # 12 AM and 12 PM are 00:00 and 12:00 respectively.
-    hour = int(numbers[indexes['H']])
-    if 'a' in format_str:
-        if 'pm' in string.lower():
-            if hour != 12:
-                hour += 12
-        elif 'am' in string.lower() and hour == 12:
-            hour = 0
-
     # Parse up to three numbers from the string.
+    hour = int(numbers[indexes['H']])
     minute = second = 0
     if len(numbers) > 1:
         minute = int(numbers[indexes['M']])
         if len(numbers) > 2:
             second = int(numbers[indexes['S']])
+
+    period_fields = [
+        value
+        for kind, value in tokenize_pattern(fmt.pattern)
+        if kind == 'field' and value[0] in 'abB'
+    ]
     try:
+        # If the format has a day period ("PM", "p.m."), find the reading of the
+        # 12-hour clock whose period, in the locale's own words, is in the string.
+        period_hour = None
+        if period_fields and hour <= 12 and (locale or LC_TIME):
+            period_hour = _get_hour_from_period(
+                string, hour, minute, second, period_fields, locale or LC_TIME,
+            )
+        if period_hour is not None:
+            hour = period_hour
+        # Otherwise look for "am" or "pm". On the 12-hour clock,
+        # 12 AM and 12 PM are 00:00 and 12:00 respectively.
+        elif 'a' in format_str:
+            if 'pm' in string.lower():
+                if hour != 12:
+                    hour += 12
+            elif 'am' in string.lower() and hour == 12:
+                hour = 0
         return datetime.time(hour, minute, second)
     except ValueError as e:
         raise ParseError(
             f"'{string}' does not represent a valid time for format '{fmt.pattern}'",
         ) from e
+
+
+def _get_hour_from_period(
+    string: str,
+    hour: int,
+    minute: int,
+    second: int,
+    fields: list[tuple[str, int]],
+    locale: Locale | str,
+) -> int | None:
+    """Return the 24-hour reading of a 12-hour clock `hour` whose day period,
+    as the period `fields` of the pattern would format it, is in `string`.
+
+    Return None if neither reading's period is found, or both are.
+    """
+    text = ' '.join(string.casefold().split())
+    matches = {}
+    for candidate in (hour % 12, hour % 12 + 12):
+        # The string may leave out the seconds, and some periods ("midnight",
+        # "noon") apply only at the start of a minute, so try both ends of it.
+        for sec in (second, 59):
+            formatter = DateTimeFormat(datetime.time(candidate, minute, sec), locale)
+            for char, num in fields:
+                try:
+                    name = formatter.format_period(char, num)
+                except ValueError:
+                    continue
+                name = ' '.join(name.casefold().split())
+                # A name only counts on its own, not as part of a word: the
+                # Scottish Gaelic "m" (AM) must not match inside "PM".
+                if name and re.search(rf'(?<![^\W\d_]){re.escape(name)}(?![^\W\d_])', text):
+                    matches[candidate] = max(matches.get(candidate, 0), len(name))
+    if not matches:
+        return None
+    longest = max(matches.values())
+    found = [candidate for candidate, length in matches.items() if length == longest]
+    return found[0] if len(found) == 1 else None
 
 
 class DateTimePattern:
