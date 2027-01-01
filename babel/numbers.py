@@ -1540,7 +1540,15 @@ class NumberPattern:
         elif '@' in self.pattern:
             text = self._format_significant(value, self.int_prec[0], self.int_prec[1])
             a, sep, b = text.partition(".")
-            number = self._format_int(a, 0, 1000, locale, numbering_system=numbering_system)
+            number = a
+            if group_separator:
+                number = self._format_int(
+                    a,
+                    0,
+                    1000,
+                    locale,
+                    numbering_system=numbering_system,
+                )
             if sep:
                 number += get_decimal_symbol(locale, numbering_system=numbering_system) + b
 
@@ -1657,6 +1665,8 @@ class NumberPattern:
                 locale,
                 numbering_system=numbering_system,
             )
+        elif value.is_finite():
+            integer_part = a.zfill(self.int_prec[0])
         number = integer_part + self._format_frac(
             b or '0',
             locale=locale,

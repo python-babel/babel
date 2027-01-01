@@ -113,6 +113,26 @@ def test_nan_and_infinity():
     assert numbers.format_currency(decimal.Decimal('-Infinity'), 'USD', locale='en_US') == '-$∞'
 
 
+def test_group_separator_preserves_integer_padding():
+    assert numbers.format_decimal(42, '00,000.00', locale='en_US') == '00,042.00'
+    assert (
+        numbers.format_decimal(42, '00,000.00', locale='en_US', group_separator=False)
+        == '00042.00'
+    )
+    assert (
+        numbers.format_decimal(float('nan'), '00000', locale='en_US', group_separator=False)
+        == 'NaN'
+    )
+
+
+def test_group_separator_with_significant_digits():
+    assert numbers.format_decimal(12345, '@@,@@@', locale='en_US') == '12,345'
+    assert (
+        numbers.format_decimal(12345, '@@,@@@', locale='en_US', group_separator=False)
+        == '12345'
+    )
+
+
 def test_group_separator():
     assert numbers.format_decimal(29567.12, locale='en_US', group_separator=False) == '29567.12'
     assert numbers.format_decimal(29567.12, locale='fr_CA', group_separator=False) == '29567,12'
