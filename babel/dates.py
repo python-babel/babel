@@ -1441,7 +1441,7 @@ def parse_date(
     year = _expand_two_digit_year(int(year)) if len(year) == 2 else int(year)
     month = int(numbers[indexes['M']])
     day = int(numbers[indexes['D']])
-    if month > 12:
+    if use_predefined_format and month > 12:
         month, day = day, month
     try:
         return datetime.date(year, month, day)

@@ -748,6 +748,14 @@ def test_parse_date_custom_format():
     assert dates.parse_date('2024-04-01', format='yyyy.dd.mm') == date(2024, 1, 4)
 
 
+def test_parse_date_custom_format_does_not_swap_invalid_month():
+    with pytest.raises(dates.ParseError, match='does not represent a valid date'):
+        dates.parse_date('2024-13-02', format='yyyy-MM-dd')
+
+    assert dates.parse_date('2024-13-02', format='yyyy-dd-MM') == date(2024, 2, 13)
+    assert dates.parse_date('13/2/2024', locale='en_US', format='short') == date(2024, 2, 13)
+
+
 @pytest.mark.parametrize(
     ('input', 'expected'),
     [
