@@ -44,6 +44,24 @@ def test_format_interval_12_hour():
     assert formatted == "10:46\u2009\u2013\u200911:46\u202fAM"
 
 
+def test_format_interval_day_period():
+    t2 = TEST_DT
+    t1 = t2 - datetime.timedelta(hours=1)
+    assert dates.format_interval(t1, t2, "hm", locale="zh_Hant") == "上午10:46至11:46"
+
+    t1 = datetime.datetime(2016, 1, 8, 11, 0)
+    t2 = datetime.datetime(2016, 1, 8, 14, 0)
+    assert dates.format_interval(t1, t2, "hm", locale="zh_Hant") == "上午11:00至下午2:00"
+
+    noon = datetime.datetime(2026, 12, 13, 12, 0)
+    assert dates.format_interval(
+        noon,
+        noon + datetime.timedelta(minutes=1),
+        "Bhm",
+        locale="en",
+    ) == "12:00 noon\u2009\u2013\u200912:01 in the afternoon"
+
+
 def test_format_interval_invalid_skeleton():
     t1 = TEST_DATE
     t2 = TEST_DATE + datetime.timedelta(days=1)
