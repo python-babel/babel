@@ -390,14 +390,14 @@ class Locale:
             except UnknownLocaleError:
                 return None
 
-        def _try_load_reducing(parts):
+        def _try_load_reducing(parts, modifier):
             # Success on first hit, return it.
-            locale = _try_load(parts)
+            locale = _try_load((*parts, modifier))
             if locale is not None:
                 return locale
 
             # Now try without script and variant
-            locale = _try_load(parts[:2])
+            locale = _try_load((*parts[:2], None, None, modifier))
             if locale is not None:
                 return locale
 
@@ -429,13 +429,11 @@ class Locale:
         if script == 'Zzzz':
             script = None
 
-        parts = language, territory, script, variant, modifier
-
-        # First match: try the whole identifier
-        new_id = get_locale_identifier(parts)
+        # First match: try the locale identifier without its modifier.
+        new_id = get_locale_identifier((language, territory, script, variant))
         likely_subtag = get_global('likely_subtags').get(new_id)
         if likely_subtag is not None:
-            locale = _try_load_reducing(parse_locale(likely_subtag))
+            locale = _try_load_reducing(parse_locale(likely_subtag)[:4], modifier)
             if locale is not None:
                 return locale
 
@@ -443,14 +441,10 @@ class Locale:
         # simplified identifier that is just the language
         likely_subtag = get_global('likely_subtags').get(language)
         if likely_subtag is not None:
-            parts2 = parse_locale(likely_subtag)
-            if len(parts2) == 5:
-                language2, _, script2, variant2, modifier2 = parts2
-            else:
-                language2, _, script2, variant2 = parts2
-                modifier2 = None
+            language2, _, script2, variant2 = parse_locale(likely_subtag)[:4]
             locale = _try_load_reducing(
-                (language2, territory, script2, variant2, modifier2),
+                (language2, territory, script2, variant2),
+                modifier,
             )
             if locale is not None:
                 return locale
