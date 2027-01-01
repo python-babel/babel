@@ -83,6 +83,9 @@ of the output file will be::
 
     <directory>/<locale>/LC_MESSAGES/<domain>.mo
 
+When specifying an input file without an output file, specify the locale so
+Babel can construct this path.
+
 If neither the ``input_file`` nor the ``locale`` option is set, this command
 looks for all catalog files in the base directory that match the given domain,
 and compiles each of them to MO files in the same directory.
