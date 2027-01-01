@@ -1497,6 +1497,11 @@ class CommandLineInterface:
             if name == as_args:
                 parser.usage += f"<{name}>"
             elif name in cmdclass.boolean_options:
+                if normalized_name in toml_config and not isinstance(default, bool):
+                    parser.error(
+                        f"[tool.babel.{cmdinst.toml_config_table}] {normalized_name} "
+                        "must be a TOML boolean (true or false)",
+                    )
                 parser.add_option(*strs, action="store_true", default=default, help=help)
             elif name in cmdclass.multiple_value_options:
                 default_list = [default] if isinstance(default, str) else default
