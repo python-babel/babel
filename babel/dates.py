@@ -2056,10 +2056,10 @@ def untokenize_pattern(tokens: Iterable[tuple[str, str | tuple[str, int]]]) -> s
         if tok_type == "field":
             output.append(tok_value[0] * tok_value[1])
         elif tok_type == "chars":
-            if not any(ch in PATTERN_CHARS for ch in tok_value):  # No need to quote
-                output.append(tok_value)
-            else:
-                output.append("'%s'" % tok_value.replace("'", "''"))
+            literal = tok_value.replace("'", "''")
+            if any(ch in PATTERN_CHARS for ch in tok_value):
+                literal = f"'{literal}'"
+            output.append(literal)
     return "".join(output)
 
 
