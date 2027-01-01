@@ -246,7 +246,9 @@ class PoFileParser:
             self._process_keyword_line(lineno, line, obsolete)
 
     def _process_keyword_line(self, lineno, line, obsolete=False) -> None:
-        keyword, _, arg = line.partition(' ')
+        parts = line.split(maxsplit=1)
+        keyword = parts[0]
+        arg = parts[1] if len(parts) == 2 else ''
 
         if keyword in ['msgid', 'msgctxt']:
             self._finish_current_message()
