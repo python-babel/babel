@@ -84,6 +84,25 @@ def test_load():
     assert localedata.load('en_US') is localedata.load('en_US')
 
 
+@pytest.mark.parametrize('merged_first', [True, False])
+def test_load_cache_respects_merge_inherited(merged_first, request):
+    localedata.clear_caches()
+    request.addfinalizer(localedata.clear_caches)
+
+    localedata.load('en_US', merge_inherited=merged_first)
+    raw = localedata.load('en_US', merge_inherited=False)
+    merged = localedata.load('en_US')
+
+    assert 'sv' not in raw.get('languages', {})
+    assert merged['languages']['sv'] == 'Swedish'
+    assert Locale.parse('en_US').languages['sv'] == 'Swedish'
+    assert localedata.load('en_US', merge_inherited=False) is not raw
+    assert localedata.load('en_US') is merged
+
+    localedata.clear_caches()
+    assert localedata.load('en_US') is not merged
+
+
 def _calendar_snapshot(name):
     locale = Locale.parse(name)
     return {
