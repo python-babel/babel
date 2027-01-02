@@ -735,6 +735,31 @@ def _parse_python_string(value: str, encoding: str, future_flags: int) -> str | 
     return None
 
 
+_JS_CLOSERS = {')': '(', ']': '[', '}': '{'}
+_NON_JSX_EXTENSIONS = frozenset(('.ts', '.mts', '.cts'))
+
+
+class _JSCall:
+    __slots__ = (
+        'index',
+        'funcname',
+        'lineno',
+        'messages',
+        'last_argument',
+        'concatenate_next',
+        'comments',
+    )
+
+    def __init__(self, index: int, funcname: str, lineno: int, comments: list[str]) -> None:
+        self.index = index
+        self.funcname = funcname
+        self.lineno = lineno
+        self.messages: list[str | None] = []
+        self.last_argument: str | None = None
+        self.concatenate_next = False
+        self.comments = comments
+
+
 def extract_javascript(
     fileobj: _FileObj,
     keywords: Mapping[str, _Keyword],
@@ -753,154 +778,138 @@ def extract_javascript(
     :param options: a dictionary of additional options (optional).
                     Supported options are:
 
-                    * ``jsx`` -- set to false to disable JSX/E4X support.
-                    * ``template_string`` -- if ``True``, supports ``gettext(`key`)``
-                    * ``parse_template_string`` -- if ``True`` will parse the
-                      contents of javascript template strings.
+                    * ``jsx`` -- whether to support JSX.
+                      If not set, this goes by the file name:
+                      enabled for ``.jsx`` and ``.tsx``,
+                      disabled for ``.ts``, ``.mts`` and ``.cts``,
+                      and enabled for anything else.
+                    * ``template_string`` -- set to false to disable support
+                      for template strings.
+                    * ``parse_template_string`` -- ignored; messages within
+                      the substitutions of template strings are always extracted.
     :param lineno: line number offset (for parsing embedded fragments)
     """
-    from babel.messages.jslexer import Token, _tokenize, _unquote_string
+    from babel.messages.jslexer import _join_surrogates, _line_re, _scan, _unquote_string
 
-    funcname = message_lineno = None
-    messages = []
-    last_argument = None
-    translator_comments = []
-    concatenate_next = False
-    encoding = options.get('encoding', 'utf-8')
-    last_token = None
-    call_stack = -1
-    dotted = any('.' in kw for kw in keywords)
-    for token in _tokenize(
-        fileobj.read().decode(encoding),
-        jsx=options.get("jsx", True),
+    def find_keyword(name: str) -> str | None:
+        # `this.i18n.gettext` matches the keywords `i18n.gettext` and `gettext`,
+        # as does the private `this.#gettext`
+        if name in keywords:
+            return name
+        if '#' in name:
+            name = name.replace('#', '')
+            if name in keywords:
+                return name
+        while (dot := name.find('.')) != -1:
+            name = name[dot + 1 :]
+            if name in keywords:
+                return name
+        return None
+
+    def take_comments(message_lineno: int) -> list[str]:
+        nonlocal translator_comments
+        # Comments don't apply unless they immediately precede the message
+        if translator_comments and translator_comments[-1][0] < message_lineno - 1:
+            translator_comments = []
+        comments = [comment[1] for comment in translator_comments]
+        translator_comments = []
+        return comments
+
+    # Open brackets: `'('`/`'['`/`'{'` for plain brackets, or `_JSCall` for keyword calls
+    stack: list[str | _JSCall] = []
+    # Results are buffered until the outermost call is closed, to keep them in source order
+    results: list[_ExtractionResult | None] = []
+    open_calls = 0
+    translator_comments: list[tuple[int, str]] = []
+    comment_tags = tuple(comment_tags)
+
+    jsx = options.get('jsx')
+    if jsx is None:  # Autodetect if unset.
+        extension = os.path.splitext(str(getattr(fileobj, 'name', '')))[1].lower()
+        jsx = extension not in _NON_JSX_EXTENSIONS
+
+    for kind, value, lineno, name in _scan(  # noqa: B020
+        fileobj.read().decode(options.get('encoding', 'utf-8')),
+        jsx=jsx,
         template_string=options.get("template_string", True),
-        dotted=dotted,
         lineno=lineno,
     ):
-        if (  # Turn keyword`foo` expressions into keyword("foo") calls:
-            # have a keyword...
-            funcname
-            # and we've seen nothing after the keyword...
-            and (last_token and last_token.type == 'name')
-            # and this is a template string
-            and token.type == 'template_string'
-        ):
-            message_lineno = token.lineno
-            messages = [_unquote_string(token.value)]
-            call_stack = 0
-            token = Token('operator', ')', token.lineno)
+        frame = stack[-1] if stack else None
+        call = frame if isinstance(frame, _JSCall) else None
 
-        if (
-            options.get('parse_template_string')
-            and not funcname
-            and token.type == 'template_string'
-        ):
-            yield from parse_template_string(
-                token.value,
-                keywords,
-                comment_tags,
-                options,
-                token.lineno,
-            )
+        if kind == 'operator':
+            if value in ('(', '[', '{', '${'):
+                if name and (funcname := find_keyword(name)):
+                    open_calls += 1
+                    stack.append(
+                        _JSCall(len(results), funcname, lineno, take_comments(lineno)),
+                    )
+                    results.append(None)
+                else:
+                    stack.append(value[-1])
+            elif (opener := _JS_CLOSERS.get(value)) is not None and (
+                (call and opener == '(') or frame == opener
+            ):
+                stack.pop()
+                if call:
+                    open_calls -= 1
+                    messages = call.messages
+                    if call.last_argument is not None:
+                        messages.append(call.last_argument)
+                    msg: str | tuple[str | None, ...] | None = (
+                        tuple(messages)
+                        if len(messages) > 1
+                        else (messages[0] if messages else None)
+                    )
+                    if msg is not None:
+                        call.comments += take_comments(call.lineno)
+                        results[call.index] = (call.lineno, call.funcname, msg, call.comments)
+                    if not open_calls:
+                        yield from filter(None, results)
+                        results.clear()
+            elif call and value == ',':
+                call.messages.append(call.last_argument)
+                call.last_argument = None
+                call.concatenate_next = False
+            elif call and value == '+':
+                call.concatenate_next = True
 
-        elif token.type == 'operator' and token.value == '(':
-            if funcname:
-                message_lineno = token.lineno
-                call_stack += 1
+        elif kind == 'linecomment':
+            value = value[2:].strip()
+            if value.startswith(comment_tags) or (
+                translator_comments and translator_comments[-1][0] == lineno - 1
+            ):
+                translator_comments.append((lineno, value))
 
-        elif call_stack == -1 and token.type == 'linecomment':
-            value = token.value[2:].strip()
-            if translator_comments and translator_comments[-1][0] == token.lineno - 1:
-                translator_comments.append((token.lineno, value))
-                continue
-
-            for comment_tag in comment_tags:
-                if value.startswith(comment_tag):
-                    translator_comments.append((token.lineno, value.strip()))
-                    break
-
-        elif token.type == 'multilinecomment':
+        elif kind == 'multilinecomment':
             # only one multi-line comment may precede a translation
             translator_comments = []
-            value = token.value[2:-2].strip()
-            for comment_tag in comment_tags:
-                if value.startswith(comment_tag):
-                    lines = value.splitlines()
-                    if lines:
-                        lines[0] = lines[0].strip()
-                        lines[1:] = dedent('\n'.join(lines[1:])).splitlines()
-                        for offset, line in enumerate(lines):
-                            translator_comments.append((token.lineno + offset, line))
-                    break
+            value = value[2:-2].strip()
+            if value.startswith(comment_tags):
+                first, _, rest = _line_re.sub('\n', value).partition('\n')
+                lines = [first.strip(), *dedent(rest).splitlines()]
+                translator_comments = [
+                    (lineno + offset, line) for offset, line in enumerate(lines)
+                ]
 
-        elif funcname and call_stack == 0:
-            if token.type == 'operator' and token.value == ')':
-                if last_argument is not None:
-                    messages.append(last_argument)
-                if len(messages) > 1:
-                    messages = tuple(messages)
-                elif messages:
-                    messages = messages[0]
+        elif name:
+            # Turn keyword`foo` expressions into keyword("foo") calls
+            if funcname := find_keyword(name):
+                result = (lineno, funcname, _unquote_string(value), take_comments(lineno))
+                if open_calls:
+                    results.append(result)
                 else:
-                    messages = None
+                    yield result
 
-                # Comments don't apply unless they immediately precede the
-                # message
-                if translator_comments and translator_comments[-1][0] < message_lineno - 1:
-                    translator_comments = []
+        elif call:
+            new_value = _unquote_string(value)
+            if call.concatenate_next:
+                # the halves of a surrogate pair may be in separate literals
+                new_value = _join_surrogates((call.last_argument or '') + new_value)
+            call.last_argument = new_value
+            call.concatenate_next = False
 
-                if messages is not None:
-                    yield (
-                        message_lineno,
-                        funcname,
-                        messages,
-                        [comment[1] for comment in translator_comments],
-                    )
-
-                funcname = message_lineno = last_argument = None
-                concatenate_next = False
-                translator_comments = []
-                messages = []
-                call_stack = -1
-
-            elif token.type in ('string', 'template_string'):
-                new_value = _unquote_string(token.value)
-                if concatenate_next:
-                    last_argument = (last_argument or '') + new_value
-                    concatenate_next = False
-                else:
-                    last_argument = new_value
-
-            elif token.type == 'operator':
-                if token.value == ',':
-                    if last_argument is not None:
-                        messages.append(last_argument)
-                        last_argument = None
-                    else:
-                        messages.append(None)
-                    concatenate_next = False
-                elif token.value == '+':
-                    concatenate_next = True
-
-        elif call_stack > 0 and token.type == 'operator' and token.value == ')':
-            call_stack -= 1
-
-        elif funcname and call_stack == -1:
-            funcname = None
-
-        elif (
-            call_stack == -1
-            and token.type == 'name'
-            and token.value in keywords
-            and (
-                last_token is None
-                or last_token.type != 'name'
-                or last_token.value != 'function'
-            )
-        ):
-            funcname = token.value
-
-        last_token = token
+    yield from filter(None, results)
 
 
 def parse_template_string(
@@ -912,6 +921,9 @@ def parse_template_string(
 ) -> Generator[_ExtractionResult, None, None]:
     """Parse JavaScript template string.
 
+    Kept for backwards compatibility; `extract_javascript` extracts messages
+    from within template strings by itself.
+
     :param template_string: the template string to be parsed
     :param keywords: a list of keywords (i.e. function names) that should be
                      recognized as translation functions
@@ -920,39 +932,9 @@ def parse_template_string(
     :param options: a dictionary of additional options (optional)
     :param lineno: starting line number (optional)
     """
-    from babel.messages.jslexer import line_re
-
-    prev_character = None
-    level = 0
-    inside_str = False
-    expression_contents = ''
-    for character in template_string[1:-1]:
-        if not inside_str and character in ('"', "'", '`'):
-            inside_str = character
-        elif inside_str == character and prev_character != r'\\':
-            inside_str = False
-        if level:
-            expression_contents += character
-        if not inside_str:
-            # start of `${...}` interpolation, or a nested `{` already inside one
-            if character == '{' and (level or prev_character == '$'):
-                level += 1
-            elif level and character == '}':
-                level -= 1
-                # end of template string
-                if level == 0 and expression_contents:
-                    expression_contents = expression_contents[0:-1]
-                    fake_file_obj = io.BytesIO(expression_contents.encode(options.get('encoding', 'utf-8')))
-                    yield from extract_javascript(
-                        fake_file_obj,
-                        keywords,
-                        comment_tags,
-                        options,
-                        lineno,
-                    )
-                    lineno += len(line_re.findall(expression_contents))
-                    expression_contents = ''
-        prev_character = character
+    encoding = options.get('encoding', 'utf-8')
+    fileobj = io.BytesIO(template_string.encode(encoding))
+    yield from extract_javascript(fileobj, keywords, comment_tags, options, lineno)
 
 
 _BUILTIN_EXTRACTORS = {
