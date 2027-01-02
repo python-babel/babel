@@ -1363,6 +1363,21 @@ def _expand_two_digit_year(year: int) -> int:
     return expanded
 
 
+def _split_compact_date(digits: str, pattern: str) -> list[str] | None:
+    fields = re.findall(r'y{4,}|yy|MM|LL|d{2,3}', pattern)
+    if (
+        len(fields) != 3
+        or ''.join(fields) != pattern
+        or {field[0] for field in fields} not in ({'y', 'M', 'd'}, {'y', 'L', 'd'})
+        or len(digits) != len(pattern)
+    ):
+        return None
+
+    first_end = len(fields[0])
+    second_end = first_end + len(fields[1])
+    return [digits[:first_end], digits[first_end:second_end], digits[second_end:]]
+
+
 def parse_date(
     string: str,
     locale: Locale | str | None = None,
@@ -1373,6 +1388,12 @@ def parse_date(
     If an explicit format is provided, it is used to parse the date.
 
     >>> parse_date('01.04.2004', format='dd.MM.yyyy')
+    datetime.date(2004, 4, 1)
+
+    An explicit pattern with fixed-width year, month, and day fields can
+    also be used without separators.
+
+    >>> parse_date('01042004', format='ddMMyyyy')
     datetime.date(2004, 4, 1)
 
     If no format is given, or if it is one of "full", "long", "medium",
@@ -1420,10 +1441,15 @@ def parse_date(
         except ValueError:
             pass  # a locale format might fit better, so let's continue
 
+    compact_numbers = None
     if use_predefined_format:
         fmt = get_date_format(format=format, locale=locale)
     else:
         fmt = parse_pattern(format)
+        if len(numbers) == 1 and string.strip() == numbers[0]:
+            compact_numbers = _split_compact_date(numbers[0], fmt.pattern)
+            if compact_numbers is not None:
+                numbers = compact_numbers
     format_str = fmt.pattern.lower()
     year_idx = format_str.index('y')
     month_idx = format_str.find('m')
@@ -1437,15 +1463,17 @@ def parse_date(
     # FIXME: this currently only supports numbers, but should also support month
     #        names, both in the requested locale, and english
 
-    year = numbers[indexes['Y']]
-    year = _expand_two_digit_year(int(year)) if len(year) == 2 else int(year)
-    month = int(numbers[indexes['M']])
-    day = int(numbers[indexes['D']])
-    if month > 12:
-        month, day = day, month
     try:
+        year_text = numbers[indexes['Y']]
+        year = (
+            _expand_two_digit_year(int(year_text)) if len(year_text) == 2 else int(year_text)
+        )
+        month = int(numbers[indexes['M']])
+        day = int(numbers[indexes['D']])
+        if month > 12 and compact_numbers is None:
+            month, day = day, month
         return datetime.date(year, month, day)
-    except ValueError as e:
+    except (IndexError, ValueError) as e:
         raise ParseError(
             f"'{string}' does not represent a valid date for format '{fmt.pattern}'",
         ) from e

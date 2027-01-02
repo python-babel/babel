@@ -749,6 +749,42 @@ def test_parse_date_custom_format():
 
 
 @pytest.mark.parametrize(
+    ('pattern', 'value'),
+    [
+        ('ddMMyyyy', date(2004, 4, 1)),
+        ('yyyyMMdd', date(24, 4, 1)),
+        ('yyyyLLddd', date(2004, 4, 1)),
+    ],
+)
+def test_parse_date_compact_format(pattern, value):
+    formatted = dates.format_date(value, format=pattern, locale='en_US')
+    assert dates.parse_date(formatted, format=pattern, locale='en_US') == value
+
+
+def test_parse_date_compact_unicode_digits():
+    assert dates.parse_date('٢٠٠٤٠٤٠١', format='yyyyMMdd') == date(2004, 4, 1)
+
+
+def test_parse_date_compact_two_digit_year():
+    with freezegun.freeze_time('2090-06-01'):
+        assert dates.parse_date('100401', format='yyMMdd') == date(2110, 4, 1)
+
+
+@pytest.mark.parametrize(
+    ('value', 'pattern'),
+    [
+        ('2024041', 'yyyyMMdd'),
+        ('20243101', 'yyyyMMdd'),
+        ('20240401', "yyyy'X'MMdd"),
+        ('202411', 'yyyyMd'),
+    ],
+)
+def test_parse_date_invalid_compact_format(value, pattern):
+    with pytest.raises(dates.ParseError):
+        dates.parse_date(value, format=pattern)
+
+
+@pytest.mark.parametrize(
     ('input', 'expected'),
     [
         # base case, fully qualified time
