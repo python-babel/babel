@@ -311,8 +311,16 @@ def format_compound_unit(
     locale = Locale.parse(locale or LC_NUMERIC)
 
     # Look for a specific compound unit first...
+    # A preformatted (string) numerator already carries its unit, so the
+    # numerator unit is ignored for it; the compound shortcut would add
+    # the unit a second time (e.g. "1 kg kilometer per hour").
 
-    if numerator_unit and denominator_unit and denominator_value == 1:
+    if (
+        numerator_unit
+        and denominator_unit
+        and denominator_value == 1
+        and not isinstance(numerator_value, str)
+    ):
         compound_unit = _find_compound_unit(numerator_unit, denominator_unit, locale=locale)
         if compound_unit:
             return format_unit(

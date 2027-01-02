@@ -2,7 +2,12 @@ from functools import partial
 
 import pytest
 
-from babel.units import _DEPRECATED_UNIT_IDS, format_unit, get_unit_name
+from babel.units import (
+    _DEPRECATED_UNIT_IDS,
+    format_compound_unit,
+    format_unit,
+    get_unit_name,
+)
 
 
 # New units in CLDR 46
@@ -86,3 +91,24 @@ def test_issue_1076_unit_name_length_aliases():
     # The person variant resolves length-preservingly to `duration-day`.
     assert get_unit_name('duration-day-person', length='long', locale='fi') == 'päivät'
     assert get_unit_name('duration-day-person', length='short', locale='fi') == 'pv'
+
+
+@pytest.mark.parametrize('locale', ['en', 'fi', 'fr'])
+@pytest.mark.parametrize('length', ['long', 'short', 'narrow'])
+def test_compound_unit_preformatted_numerator_ignores_unit(locale, length):
+    # A string numerator is preformatted, so its unit is ignored even when
+    # a predefined compound unit (kilometer-per-hour) exists; it must not
+    # be added a second time ("1 kg kilometer per hour").
+    with_unit = format_compound_unit(
+        '1 kg', 'kilometer', denominator_unit='hour', length=length, locale=locale,
+    )
+    without_unit = format_compound_unit(
+        '1 kg', denominator_unit='hour', length=length, locale=locale,
+    )
+    assert with_unit == without_unit
+
+
+def test_compound_unit_numeric_numerator_still_uses_compound():
+    assert format_compound_unit(
+        150, 'kilometer', denominator_unit='hour', locale='en',
+    ) == '150 kilometers per hour'
