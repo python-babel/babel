@@ -326,6 +326,17 @@ msg = _('Foo Bar')
     assert messages[0][3] == ['NOTE: one', 'NOTE: two']
 
 
+def test_two_messages_in_same_line():
+    buf = BytesIO(b"""
+# NOTE: both messages should have same comment.
+msg = _("Foo") + " " + _("Bar")
+""")
+    messages = list(extract.extract_python(buf, ('_',), ['NOTE:'], {}))
+    assert messages[0][2] == 'Foo'
+    assert messages[0][3] == ['NOTE: both messages should have same comment.']
+    assert messages[1][2] == 'Bar'
+    assert messages[1][3] == ['NOTE: both messages should have same comment.']
+
 def test_invalid_translator_comments():
     buf = BytesIO(b"""
 # NOTE: this shouldn't apply to any messages
@@ -492,16 +503,16 @@ _('Armin'))
     assert messages[0][2] == ('Hello, {name}!', None)
     assert messages[0][3] == ['NOTE: First']
     assert messages[1][2] == 'Foo Bar'
-    assert messages[1][3] == []
+    assert messages[1][3] == ['NOTE: First']
     assert messages[2][2] == ('Hello, {name1} and {name2}!', None)
     assert messages[2][3] == ['NOTE: Second']
     assert messages[3][2] == 'Heungsub'
-    assert messages[3][3] == []
+    assert messages[3][3] == ['NOTE: Second']
     assert messages[4][2] == 'Armin'
     assert messages[4][3] == []
     assert messages[5][2] == ('Hello, {0} and {1}!', None)
     assert messages[5][3] == ['NOTE: Third']
     assert messages[6][2] == 'Heungsub'
-    assert messages[6][3] == []
+    assert messages[6][3] == ['NOTE: Third']
     assert messages[7][2] == 'Armin'
     assert messages[7][3] == []

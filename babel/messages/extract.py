@@ -24,6 +24,7 @@ import os
 import sys
 import tokenize
 import warnings
+from collections import namedtuple
 from collections.abc import (
     Callable,
     Collection,
@@ -35,7 +36,21 @@ from collections.abc import (
 from functools import cache
 from os.path import relpath
 from textwrap import dedent
-from tokenize import COMMENT, NAME, NL, OP, STRING, generate_tokens
+from tokenize import (
+    COMMA,
+    COMMENT,
+    ENDMARKER,
+    LPAR,
+    LSQB,
+    NAME,
+    NEWLINE,
+    NL,
+    RPAR,
+    RSQB,
+    STRING,
+    TokenInfo,
+    generate_tokens,
+)
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from babel.messages._compat import find_entrypoints
@@ -545,6 +560,33 @@ def extract_nothing(
     return []
 
 
+EMPTY_TOKEN = TokenInfo(ENDMARKER, "", (1, 1), (1, 2), "")
+
+
+class LookaheadStream:
+    def __init__(self, stream):
+        self._stream = stream
+        self._value = EMPTY_TOKEN
+
+    def _advance(self):
+        token = next(self._stream, EMPTY_TOKEN)
+        return token
+
+    def __next__(self):
+        if self._value is EMPTY_TOKEN:
+            return self._advance()
+        result = self._value
+        self._value = EMPTY_TOKEN
+        return result
+
+    def peek(self):
+        if self._value is EMPTY_TOKEN:
+            self._value = self._advance()
+        return self._value
+
+
+Call = namedtuple("Call", "lineno funcname messages")
+
 def extract_python(
     fileobj: IO[bytes],
     keywords: Mapping[str, _Keyword],
@@ -565,142 +607,163 @@ def extract_python(
     :param options: a dictionary of additional options (optional)
     :rtype: ``iterator``
     """
-    funcname = lineno = message_lineno = None
-    call_stack = []  # line numbers of calls
-    buf = []
-    messages = []
-    translator_comments = []
-    in_def = in_translator_comments = False
-    comment_tag = None
 
     encoding = parse_encoding(fileobj) or options.get('encoding', 'UTF-8')
     future_flags = parse_future_flags(fileobj, encoding)
-    next_line = lambda: fileobj.readline().decode(encoding)
+    tokens = generate_tokens(lambda: fileobj.readline().decode(encoding))
+    tokens = LookaheadStream(tokens)
 
-    tokens = generate_tokens(next_line)
+    def _expect_comment():
+        token = next(tokens)
+        assert token.type == COMMENT, token
 
-    # Current prefix of a Python 3.12 (PEP 701) f-string, or None if we're not
-    # currently parsing one, and the line it started on.
-    current_fstring_start = None
-    current_fstring_lineno = 0
+        # Strip the comment token from the line
+        value = token.string[1:].strip()
 
-    for tok, value, (lineno, _), _, _ in tokens:
-        if not call_stack and tok == NAME and value in ('def', 'class'):
-            in_def = True
-        elif in_def and tok == OP and value == '(':
-            # Avoid false positives for declarations such as:
-            # def gettext(arg='message'):
-            in_def = False
-            continue
-        elif funcname and tok == OP and (value == '(' or value == '['):
-            call_stack.append(lineno)
-        elif in_def and tok == OP and value == ':':
-            # End of a class definition without parens
-            in_def = False
-            continue
-        elif not call_stack and tok == COMMENT:
-            # Strip the comment token from the line
-            value = value[1:].strip()
-            if in_translator_comments and translator_comments[-1][0] == lineno - 1:
-                # We're already inside a translator comment, continue appending
-                translator_comments.append((lineno, value))
+        # Consume newline or EOL
+        token = next(tokens)
+        assert token.type in {NL, NEWLINE, ENDMARKER}, token
+
+        return value
+
+    def _parse_translator_comments():
+        comments = []
+        while tokens.peek().exact_type == COMMENT:
+            # Parse header
+            value = _expect_comment()
+            starts_with_tag = any(value.startswith(comment_tag) for comment_tag in comment_tags)
+            if not starts_with_tag:
                 continue
-            # If execution reaches this point, let's see if comment line
-            # starts with one of the comment tags
-            for comment_tag in comment_tags:
-                if value.startswith(comment_tag):
-                    in_translator_comments = True
-                    translator_comments.append((lineno, value))
-                    break
-        elif funcname and len(call_stack) == 1:
-            nested = tok == NAME and value in keywords
-            if (tok == OP and value == ')') or nested:
-                if buf:
-                    messages.append(''.join(buf))
-                    del buf[:]
-                else:
-                    messages.append(None)
 
-                messages = tuple(messages) if len(messages) > 1 else messages[0]
+            comments = [value]
+            while tokens.peek().exact_type == COMMENT:
+                value = _expect_comment()
+                comments.append(value)
+        return comments
 
-                if translator_comments:
-                    last_comment_lineno = translator_comments[-1][0]
-                    if last_comment_lineno < min(message_lineno, call_stack[-1]) - 1:
-                        # Comments don't apply unless they immediately
-                        # precede the message, or the line where the parenthesis token
-                        # to start this message's translation call is.
-                        translator_comments.clear()
+    def _parse_keyword(funcname):
+        token = next(tokens)
+        if token.exact_type not in {LPAR, LSQB}:
+            return []
+        close_type = RPAR if token.exact_type == LPAR else RSQB
+        return _parse_call(token.start[0], funcname, token.exact_type, close_type)
 
-                yield (
-                    message_lineno,
-                    funcname,
-                    messages,
-                    [comment[1] for comment in translator_comments],
-                )
+    def _parse_statement():
+        calls = []
+        while tokens.peek().exact_type not in {ENDMARKER, NL, NEWLINE}:
+            token = next(tokens)
+            if token.exact_type == NAME and token.string in ('def', 'class'):
+                # Consume function or class name to avoid false positives for declaration such as:
+                # def gettext(arg='message')
+                next(tokens)
+                continue
+            if token.exact_type == NAME and token.string in keywords:
+                calls.extend(_parse_keyword(token.string))
+                continue
+        return calls
 
-                funcname = lineno = message_lineno = None
-                call_stack.clear()
-                messages = []
-                translator_comments = []
-                in_translator_comments = False
-                if nested:
-                    funcname = value
-            elif tok == STRING:
-                val = _parse_python_string(value, encoding, future_flags)
-                if val is not None:
-                    if not message_lineno:
-                        message_lineno = lineno
-                    buf.append(val)
-                else:  # a dynamic f-string; before 3.12 it is a single STRING token
-                    _warn_skipped_fstring(fileobj, lineno)
+    def _parse_call(call_lineno, funcname, open_type, close_type):
+        messages = []
+        lineno = None
+        nested_calls = []
+        while tokens.peek().exact_type not in (ENDMARKER, close_type):
+            msg, message_lineno, sub_calls = _parse_arg(open_type, close_type)
+            messages.append(msg)
+            lineno = lineno or message_lineno
+            nested_calls.extend(sub_calls)
+            if tokens.peek().exact_type == COMMA:
+                next(tokens)
 
+        if not messages:
+            messages = None
+        elif len(messages) == 1:
+            messages = messages[0]
+        else:
+            messages = tuple(messages)
+        return [Call(lineno or call_lineno, funcname, messages)] + nested_calls
+
+    def _parse_arg(open_type, close_type):
+        buf = []
+        lineno = None
+
+        def _parse_string(token):
+            val = _parse_python_string(token.string, encoding, future_flags)
+            if val is None:
+                # a dynamic f-string; before 3.12 it is a single STRING token
+                _warn_skipped_fstring(fileobj, token.start[0])
+            else:
+                buf.append(val)
+            return lineno or token.start[0]
+
+        def _parse_fstring(token):
+            fstring = token.string
+            fstring_lineno = token.start[0]
+
+            while tokens.peek().exact_type == FSTRING_MIDDLE:
+                token = next(tokens)
+                fstring += token.string
+
+            if tokens.peek().exact_type != FSTRING_END:
+                # In Python 3.12, tokens other than FSTRING_* mean the
+                # f-string is dynamic, so we don't want to extract it.
+                # Let's forget that we're in an f-string.
+                _warn_skipped_fstring(fileobj, fstring_lineno)
+                return lineno or fstring_lineno
+
+            token = next(tokens)
+            fstring += token.string
+            val = _parse_python_string(fstring, encoding, future_flags)
+            if val is not None:
+                buf.append(val)
+            return lineno or fstring_lineno
+
+        def _parse_parens(open_type):
+            # Consume tokens until finding a matching close_type
+            num_open = 1
+            close_type = RPAR if open_type == LPAR else RSQB
+            while num_open and tokens.peek().exact_type != ENDMARKER:
+                token = next(tokens)
+                if token.exact_type == open_type:
+                    num_open += 1
+                elif token.exact_type == close_type:
+                    num_open -= 1
+
+        lineno = None
+        nested_calls = []
+        while tokens.peek().exact_type not in {ENDMARKER, COMMA, close_type}:
+            token = next(tokens)
+            # Plain string
+            if token.exact_type == STRING:
+                lineno = _parse_string(token)
+                continue
             # Python 3.12+, see https://peps.python.org/pep-0701/#new-tokens
-            elif tok == FSTRING_START:
-                current_fstring_start = value
-                current_fstring_lineno = lineno
-                if not message_lineno:
-                    message_lineno = lineno
-            elif tok == FSTRING_MIDDLE:
-                if current_fstring_start is not None:
-                    current_fstring_start += value
-            elif tok == FSTRING_END:
-                if current_fstring_start is not None:
-                    fstring = current_fstring_start + value
-                    val = _parse_python_string(fstring, encoding, future_flags)
-                    if val is not None:
-                        buf.append(val)
+            if token.exact_type == FSTRING_START:
+                lineno = _parse_fstring(token)
+                continue
+            # Nested call
+            if token.exact_type == NAME and token.string in keywords:
+                nested_calls.extend(_parse_keyword(token.string))
+                continue
+            # Nested parens
+            if token.exact_type in {LPAR, LSQB}:
+                _parse_parens(token.exact_type)
+                continue
 
-            elif tok == OP and value == ',':
-                if buf:
-                    messages.append(''.join(buf))
-                    del buf[:]
-                else:
-                    messages.append(None)
-                if translator_comments:
-                    # We have translator comments, and since we're on a
-                    # comma(,) user is allowed to break into a new line
-                    # Let's increase the last comment's lineno in order
-                    # for the comment to still be a valid one
-                    old_lineno, old_comment = translator_comments.pop()
-                    translator_comments.append((old_lineno + 1, old_comment))
+        if buf:
+            msg = ''.join(buf)
+        else:
+            msg = None
+        return msg, lineno, nested_calls
 
-            elif tok != NL and not message_lineno:
-                message_lineno = lineno
-        elif len(call_stack) > 1 and tok == OP and (value == ')' or value == ']'):
-            call_stack.pop()
-        elif funcname and not call_stack:
-            funcname = None
-        elif tok == NAME and value in keywords:
-            funcname = value
+    while tokens.peek().exact_type != ENDMARKER:
+        # Consume newlines
+        while tokens.peek().exact_type in {NL, NEWLINE}:
+            next(tokens)
 
-        if current_fstring_start is not None and tok not in {FSTRING_START, FSTRING_MIDDLE}:
-            # In Python 3.12, tokens other than FSTRING_* mean the
-            # f-string is dynamic, so we don't want to extract it.
-            # And if it's FSTRING_END, we've already handled it above.
-            # Let's forget that we're in an f-string.
-            if tok != FSTRING_END:
-                _warn_skipped_fstring(fileobj, current_fstring_lineno)
-            current_fstring_start = None
+        comments = _parse_translator_comments()
+        line = _parse_statement()
+        for call in line:
+            yield (call.lineno, call.funcname, call.messages, comments)
 
 
 def _warn_skipped_fstring(fileobj: _FileObj, lineno: int) -> None:
