@@ -33,6 +33,13 @@ def test_plural_rule_operands_i():
     assert rule(2) == 'other'
 
 
+def test_decimal_operands_preserve_input_precision():
+    with decimal.localcontext() as ctx:
+        ctx.prec = 2
+        assert Locale('ar').plural_form(decimal.Decimal('-1.01')) == 'other'
+        assert plural.extract_operands(decimal.Decimal('1.20'))[2:6] == (2, 1, 20, 2)
+
+
 def test_plural_rule_operands_v():
     rule = plural.PluralRule({'one': 'v is 2'})
     assert rule(decimal.Decimal('1.20')) == 'one'

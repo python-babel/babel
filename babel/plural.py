@@ -45,7 +45,8 @@ def extract_operands(
     :return: A n-i-v-w-f-t-c-e tuple
     :rtype: tuple[decimal.Decimal, int, int, int, int, int, int, int]
     """
-    n = abs(source)
+    # abs(Decimal) rounds to the active context and can discard visible digits.
+    n = source.copy_abs() if isinstance(source, decimal.Decimal) else abs(source)
     i = int(n)
     if isinstance(n, float):
         if i == n:
