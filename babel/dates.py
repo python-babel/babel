@@ -1468,6 +1468,8 @@ def parse_time(
     datetime.time(15, 30)
     >>> parse_time('15:30:00', format='H:mm:ss')
     datetime.time(15, 30)
+    >>> parse_time('1530', format='HHmm')
+    datetime.time(15, 30)
 
     :param string: the string containing the time
     :param locale: a `Locale` object or a locale identifier. Defaults to the system time locale.
@@ -1486,6 +1488,10 @@ def parse_time(
         fmt = get_time_format(format=format, locale=locale)
     else:
         fmt = parse_pattern(format)
+        if len(numbers) == 1 and numbers[0] == string.strip() and len(numbers[0]) == len(fmt.pattern):
+            fields = re.findall(r'HH|mm|ss', fmt.pattern)
+            if ''.join(fields) == fmt.pattern and sorted(fields) in (['HH', 'mm'], ['HH', 'mm', 'ss']):
+                numbers = re.findall(r'\d{2}', numbers[0])
     format_str = fmt.pattern.lower()
     hour_idx = format_str.find('h')
     if hour_idx < 0:
