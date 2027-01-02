@@ -749,6 +749,32 @@ def test_parse_date_custom_format():
 
 
 @pytest.mark.parametrize(
+    ('pattern', 'text', 'expected'),
+    [
+        ('ddMMyyyy', '01042004', date(2004, 4, 1)),
+        ('yyyyMMdd', '20040401', date(2004, 4, 1)),
+        ('MMddyyyy', '04012004', date(2004, 4, 1)),
+        ('yyyyddMM', '20040104', date(2004, 4, 1)),
+        ('ddLLyyyy', '01042004', date(2004, 4, 1)),
+        ('ddMMyy', '010404', date(2004, 4, 1)),
+        ('yyMMdd', '040401', date(2004, 4, 1)),
+    ],
+)
+def test_parse_date_compact_format(pattern, text, expected):
+    assert dates.format_date(expected, pattern, locale='en_US') == text
+    assert dates.parse_date(text, format=pattern, locale='en_US') == expected
+
+
+def test_parse_date_compact_format_errors():
+    with pytest.raises(dates.ParseError):
+        dates.parse_date('20040230', format='yyyyMMdd')
+    with pytest.raises(dates.ParseError):
+        dates.parse_date('2004040', format='yyyyMMdd')
+    with pytest.raises(dates.ParseError):
+        dates.parse_date('200404011', format='yyyyMMdd')
+
+
+@pytest.mark.parametrize(
     ('input', 'expected'),
     [
         # base case, fully qualified time
