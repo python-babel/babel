@@ -658,6 +658,31 @@ def test_single_quotes_in_pattern():
     assert numbers.format_decimal(12, "'#'0 o''clock", locale='en') == "#12 o'clock"
 
 
+def test_group_separator_apostrophe_kept():
+    # https://github.com/python-babel/babel/issues/1559
+    # Since CLDR 49, the Swiss locales use an ASCII apostrophe as the group
+    # separator. Unquoting pattern literals must not remove apostrophes that
+    # are part of the formatted number itself.
+    assert numbers.format_decimal(1000000, locale="de_CH") == "1'000'000"
+    assert numbers.format_decimal(1101234.5, locale="de_CH") == "1'101'234.5"
+    assert numbers.format_decimal(1101234.5, locale="fr_CH") == "1'101'234,5"
+    assert numbers.format_decimal(1101234.5, locale="it_CH") == "1'101'234.5"
+    assert numbers.format_decimal(-1101234.5, locale="de_CH") == "-1'101'234.5"
+
+    # Quoted literals in the pattern are still unquoted.
+    assert numbers.format_decimal(1234567, "'pre '#,##0' post'", locale="en") == "pre 1,234,567 post"
+
+
+def test_format_currency_keeps_apostrophe_group_separators():
+    assert numbers.format_currency(1101234.5, "CHF", locale="de_CH") == "CHF\xa01'101'234.50"
+
+
+@pytest.mark.parametrize(("pattern", "expected"), [("'¤'¤0", "¤¤3"), ("0¤'¤'", "3¤¤")])
+def test_format_currency_unquotes_after_expanding_currency_signs(pattern, expected):
+    result = numbers.format_currency(3, "XXX", pattern, locale="en", currency_digits=False)
+    assert result == expected
+
+
 def test_format_currency_with_none_locale_with_default(monkeypatch):
     """Test that the default locale is used when locale is None."""
     monkeypatch.setattr(numbers, "LC_MONETARY", "fi_FI")
